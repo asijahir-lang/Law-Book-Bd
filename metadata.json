@@ -1,0 +1,6 @@
+{
+  "name": "Law Study BD – আইন শিক্ষা",
+  "description": "বাংলাদেশ বার কাউন্সিল পরীক্ষার জন্য আপনার ব্যক্তিগত মোবাইল-ফার্স্ট আইন পড়াশোনার অ্যাপ। PDF আপলোড, মূল ধারার সংরক্ষণ, সহজ বাংলা ব্যাখ্যা, MCQ, লিখিত ও ভাইভা প্রশ্নোত্তর, মক পরীক্ষা এবং অফলাইন স্টাডি সুবিধা।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

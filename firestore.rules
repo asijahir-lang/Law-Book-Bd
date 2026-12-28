@@ -1,0 +1,510 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== Hardened Global Primitives =====
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateId(id) {
+      return id is string && id.size() == 10 && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function hasValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function pdfExists(userId, pdfId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/pdfs/$(pdfId));
+    }
+
+    // ===== Entity Validation Blueprints =====
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'dailyGoalMinutes', 'dailyMcqGoal',
+        'examDate', 'totalStudyMinutes', 'streakDays', 'lastStudyDate',
+        'theme', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'dailyGoalMinutes', 'dailyMcqGoal',
+        'examDate', 'totalStudyMinutes', 'streakDays', 'lastStudyDate',
+        'theme', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && hasValidStr(data.displayName, 0, 120)
+      && hasValidStr(data.email, 0, 200)
+      && isValidInt(data.dailyGoalMinutes, 5, 720)
+      && isValidInt(data.dailyMcqGoal, 5, 500)
+      && hasValidStr(data.examDate, 0, 20)
+      && isValidInt(data.totalStudyMinutes, 0, 1000000)
+      && isValidInt(data.streakDays, 0, 10000)
+      && hasValidStr(data.lastStudyDate, 0, 20)
+      && data.theme in ['light', 'dark', 'system']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLaw(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'shortCode', 'category', 'description',
+        'order', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'shortCode', 'category', 'description',
+        'order', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && hasValidStr(data.name, 1, 160)
+      && hasValidStr(data.shortCode, 0, 32)
+      && data.category in ['substantive', 'procedural', 'evidence', 'professional', 'other']
+      && hasValidStr(data.description, 0, 600)
+      && isValidInt(data.order, 0, 1000)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPdfDocument(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'fileName', 'fileHash', 'fileSizeBytes',
+        'pageCount', 'lawId', 'lawName', 'status', 'processedPages',
+        'totalChunks', 'processedChunks', 'errorMessage', 'storagePath',
+        'storageMode', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'title', 'fileName', 'fileHash', 'fileSizeBytes',
+        'pageCount', 'lawId', 'lawName', 'status', 'processedPages',
+        'totalChunks', 'processedChunks', 'errorMessage', 'storagePath',
+        'storageMode', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && hasValidStr(data.title, 1, 200)
+      && hasValidStr(data.fileName, 1, 200)
+      && data.fileHash is string && data.fileHash.size() >= 16 && data.fileHash.size() <= 128 && data.fileHash.matches('^[a-zA-Z0-9_\\-]+$')
+      && isValidInt(data.fileSizeBytes, 0, 104857600)
+      && isValidInt(data.pageCount, 0, 3000)
+      && hasValidStr(data.lawId, 0, 128)
+      && hasValidStr(data.lawName, 0, 160)
+      && data.status in ['uploaded', 'extracting', 'ready', 'processing', 'completed', 'partial', 'error']
+      && isValidInt(data.processedPages, 0, 3000)
+      && isValidInt(data.totalChunks, 0, 1000)
+      && isValidInt(data.processedChunks, 0, 1000)
+      && hasValidStr(data.errorMessage, 0, 600)
+      && hasValidStr(data.storagePath, 0, 300)
+      && data.storageMode in ['indexeddb', 'firebase_storage', 'none']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPdfPage(data, userId, pdfId) {
+      return data.keys().hasAll([
+        'ownerId', 'pdfId', 'pageNumber', 'text', 'charCount', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'pdfId', 'pageNumber', 'text', 'charCount', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.pdfId == pdfId
+      && isValidId(data.pdfId)
+      && isValidInt(data.pageNumber, 1, 3000)
+      && hasValidStr(data.text, 0, 45000)
+      && isValidInt(data.charCount, 0, 45000)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidProcessingChunk(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'pdfId', 'lawId', 'chapterTitle', 'chunkIndex',
+        'startPage', 'endPage', 'status', 'errorMessage', 'itemsGenerated',
+        'attempts', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'pdfId', 'lawId', 'chapterTitle', 'chunkIndex',
+        'startPage', 'endPage', 'status', 'errorMessage', 'itemsGenerated',
+        'attempts', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isValidId(data.pdfId)
+      && hasValidStr(data.lawId, 0, 128)
+      && hasValidStr(data.chapterTitle, 0, 200)
+      && isValidInt(data.chunkIndex, 0, 1000)
+      && isValidInt(data.startPage, 1, 3000)
+      && isValidInt(data.endPage, 1, 3000)
+      && data.endPage >= data.startPage
+      && data.status in ['pending', 'processing', 'done', 'error']
+      && hasValidStr(data.errorMessage, 0, 600)
+      && isValidInt(data.itemsGenerated, 0, 500)
+      && isValidInt(data.attempts, 0, 50)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOptionsList(opts) {
+      return opts is list
+        && opts.size() <= 4
+        && (opts.size() == 0 || (opts[0] is string && opts[0].size() <= 500));
+    }
+
+    function isValidStudyItem(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'pdfId', 'pdfTitle', 'lawId', 'lawName',
+        'chapterTitle', 'sectionNumber', 'type', 'title',
+        'originalText', 'explanationBn', 'question', 'options',
+        'correctIndex', 'modelAnswer', 'sourcePage', 'sourceEndPage',
+        'sourceQuote', 'needsReview', 'uncertaintyNote',
+        'isEditedByUser', 'isBookmarked', 'isMastered', 'personalNote',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'pdfId', 'pdfTitle', 'lawId', 'lawName',
+        'chapterTitle', 'sectionNumber', 'type', 'title',
+        'originalText', 'explanationBn', 'question', 'options',
+        'correctIndex', 'modelAnswer', 'sourcePage', 'sourceEndPage',
+        'sourceQuote', 'needsReview', 'uncertaintyNote',
+        'isEditedByUser', 'isBookmarked', 'isMastered', 'personalNote',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && hasValidStr(data.pdfId, 0, 128)
+      && hasValidStr(data.pdfTitle, 0, 200)
+      && hasValidStr(data.lawId, 0, 128)
+      && hasValidStr(data.lawName, 0, 160)
+      && hasValidStr(data.chapterTitle, 0, 200)
+      && hasValidStr(data.sectionNumber, 0, 80)
+      && data.type in ['provision', 'definition', 'mcq', 'written', 'viva']
+      && hasValidStr(data.title, 1, 300)
+      && hasValidStr(data.originalText, 0, 12000)
+      && hasValidStr(data.explanationBn, 0, 10000)
+      && hasValidStr(data.question, 0, 2000)
+      && isValidOptionsList(data.options)
+      && isValidInt(data.correctIndex, -1, 3)
+      && hasValidStr(data.modelAnswer, 0, 12000)
+      && isValidInt(data.sourcePage, 0, 3000)
+      && isValidInt(data.sourceEndPage, 0, 3000)
+      && hasValidStr(data.sourceQuote, 0, 1200)
+      && data.needsReview is bool
+      && hasValidStr(data.uncertaintyNote, 0, 600)
+      && data.isEditedByUser is bool
+      && data.isBookmarked is bool
+      && data.isMastered is bool
+      && hasValidStr(data.personalNote, 0, 4000)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'mode', 'lawId', 'durationSeconds',
+        'elapsedSeconds', 'totalQuestions', 'answeredCount', 'correctCount',
+        'wrongCount', 'finalScore', 'scorePercent', 'negativeMarking',
+        'questionIds', 'answers', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'title', 'mode', 'lawId', 'durationSeconds',
+        'elapsedSeconds', 'totalQuestions', 'answeredCount', 'correctCount',
+        'wrongCount', 'finalScore', 'scorePercent', 'negativeMarking',
+        'questionIds', 'answers', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && hasValidStr(data.title, 1, 200)
+      && data.mode in ['mock', 'law', 'chapter', 'bookmarks', 'timed']
+      && hasValidStr(data.lawId, 0, 128)
+      && isValidInt(data.durationSeconds, 0, 18000)
+      && isValidInt(data.elapsedSeconds, 0, 18000)
+      && isValidInt(data.totalQuestions, 1, 100)
+      && isValidInt(data.answeredCount, 0, 100)
+      && isValidInt(data.correctCount, 0, 100)
+      && isValidInt(data.wrongCount, 0, 100)
+      && isValidNum(data.finalScore, -100, 100)
+      && isValidNum(data.scorePercent, 0, 100)
+      && data.negativeMarking is bool
+      && data.questionIds is list && data.questionIds.size() >= 1 && data.questionIds.size() <= 100
+      && data.questionIds[0] is string && data.questionIds[0].size() <= 128
+      && data.answers is list && data.answers.size() == data.questionIds.size()
+      && data.answers[0] is int
+      && data.createdAt is timestamp;
+    }
+
+    function isValidDailyLog(data, userId, dateId) {
+      return data.keys().hasAll([
+        'ownerId', 'date', 'studyMinutes', 'mcqsPracticed',
+        'mcqsCorrect', 'provisionsRead', 'examsCompleted', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'date', 'studyMinutes', 'mcqsPracticed',
+        'mcqsCorrect', 'provisionsRead', 'examsCompleted', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.date == dateId
+      && isValidDateId(data.date)
+      && isValidInt(data.studyMinutes, 0, 1440)
+      && isValidInt(data.mcqsPracticed, 0, 2000)
+      && isValidInt(data.mcqsCorrect, 0, 2000)
+      && isValidInt(data.provisionsRead, 0, 2000)
+      && isValidInt(data.examsCompleted, 0, 200)
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonalNote(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'content', 'lawId', 'lawName',
+        'sectionRef', 'sourcePdfId', 'sourcePage', 'isPinned',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'title', 'content', 'lawId', 'lawName',
+        'sectionRef', 'sourcePdfId', 'sourcePage', 'isPinned',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && hasValidStr(data.title, 1, 200)
+      && hasValidStr(data.content, 1, 15000)
+      && hasValidStr(data.lawId, 0, 128)
+      && hasValidStr(data.lawName, 0, 160)
+      && hasValidStr(data.sectionRef, 0, 80)
+      && hasValidStr(data.sourcePdfId, 0, 128)
+      && isValidInt(data.sourcePage, 0, 3000)
+      && data.isPinned is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // ===== User Profile (PII strictly isolated to owner) =====
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'dailyGoalMinutes', 'dailyMcqGoal', 'examDate',
+          'totalStudyMinutes', 'streakDays', 'lastStudyDate', 'theme', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // ===== Laws =====
+      match /laws/{lawId} {
+        allow get: if isOwner(userId) && isValidId(lawId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(lawId)
+          && isValidLaw(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(lawId)
+          && isValidLaw(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'shortCode', 'category', 'description', 'order', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(lawId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ===== PDF Documents =====
+      match /pdfs/{pdfId} {
+        allow get: if isOwner(userId) && isValidId(pdfId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(pdfId)
+          && isValidPdfDocument(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(pdfId)
+          && isValidPdfDocument(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().fileHash == existing().fileHash
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'pageCount', 'lawId', 'lawName', 'status',
+            'processedPages', 'totalChunks', 'processedChunks',
+            'errorMessage', 'storagePath', 'storageMode', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(pdfId) && existing().ownerId == request.auth.uid;
+
+        // ===== Extracted PDF Pages =====
+        match /pages/{pageId} {
+          allow get: if isOwner(userId) && isValidId(pdfId) && isValidId(pageId);
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(pdfId)
+            && isValidId(pageId)
+            && isValidPdfPage(incoming(), userId, pdfId)
+            && incoming().createdAt == request.time
+            && pdfExists(userId, pdfId);
+          allow update: if false;
+          allow delete: if isVerifiedOwner(userId) && isValidId(pdfId) && isValidId(pageId) && existing().ownerId == request.auth.uid;
+        }
+      }
+
+      // ===== Processing Chunks =====
+      match /chunks/{chunkId} {
+        allow get: if isOwner(userId) && isValidId(chunkId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(chunkId)
+          && isValidProcessingChunk(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && pdfExists(userId, incoming().pdfId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(chunkId)
+          && isValidProcessingChunk(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().pdfId == existing().pdfId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'chapterTitle', 'status', 'errorMessage', 'itemsGenerated', 'attempts', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(chunkId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ===== Study Items (Provisions, Definitions, MCQs, Written, Viva) =====
+      match /studyItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && isValidStudyItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && isValidStudyItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Study state toggle (bookmark / mastery / personal note)
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isBookmarked', 'isMastered', 'personalNote', 'updatedAt'
+            ]) ||
+            // Action 2: Manual review / edit of study content
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lawId', 'lawName', 'chapterTitle', 'sectionNumber', 'title',
+              'originalText', 'explanationBn', 'question', 'options',
+              'correctIndex', 'modelAnswer', 'sourcePage', 'sourceEndPage',
+              'sourceQuote', 'needsReview', 'uncertaintyNote', 'isEditedByUser',
+              'isBookmarked', 'isMastered', 'personalNote', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ===== Exam Attempts (Immutable after completion) =====
+      match /examAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(attemptId)
+          && isValidExamAttempt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(attemptId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ===== Daily Study Logs =====
+      match /dailyLogs/{dateId} {
+        allow get: if isOwner(userId) && isValidDateId(dateId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidDateId(dateId)
+          && isValidDailyLog(incoming(), userId, dateId)
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidDateId(dateId)
+          && isValidDailyLog(incoming(), userId, dateId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'studyMinutes', 'mcqsPracticed', 'mcqsCorrect',
+            'provisionsRead', 'examsCompleted', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidDateId(dateId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ===== Personal Notes =====
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(noteId)
+          && isValidPersonalNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(noteId)
+          && isValidPersonalNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'content', 'lawId', 'lawName', 'sectionRef',
+            'sourcePdfId', 'sourcePage', 'isPinned', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(noteId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

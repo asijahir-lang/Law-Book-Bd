@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user study profile and exam preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "dailyGoalMinutes": { "type": "integer" },
+        "dailyMcqGoal": { "type": "integer" },
+        "examDate": { "type": "string", "maxLength": 20 },
+        "totalStudyMinutes": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "lastStudyDate": { "type": "string", "maxLength": 20 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "dailyGoalMinutes", "dailyMcqGoal", "examDate", "totalStudyMinutes", "streakDays", "lastStudyDate", "theme", "createdAt", "updatedAt"]
+    },
+    "Law": {
+      "title": "Law",
+      "description": "A Bangladesh Bar Council exam law subject or statute.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shortCode": { "type": "string", "maxLength": 32 },
+        "category": { "type": "string", "enum": ["substantive", "procedural", "evidence", "professional", "other"] },
+        "description": { "type": "string", "maxLength": 600 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "shortCode", "category", "description", "order", "createdAt", "updatedAt"]
+    },
+    "PdfDocument": {
+      "title": "PdfDocument",
+      "description": "Uploaded PDF metadata, duplicate hash, and processing status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileHash": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileSizeBytes": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "lawId": { "type": "string", "maxLength": 128 },
+        "lawName": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["uploaded", "extracting", "ready", "processing", "completed", "partial", "error"] },
+        "processedPages": { "type": "integer" },
+        "totalChunks": { "type": "integer" },
+        "processedChunks": { "type": "integer" },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "storageMode": { "type": "string", "enum": ["indexeddb", "firebase_storage", "none"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "fileName", "fileHash", "fileSizeBytes", "pageCount", "lawId", "lawName", "status", "processedPages", "totalChunks", "processedChunks", "errorMessage", "storagePath", "storageMode", "createdAt", "updatedAt"]
+    },
+    "PdfPage": {
+      "title": "PdfPage",
+      "description": "Extracted plain text for a single PDF page.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pdfId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pageNumber": { "type": "integer" },
+        "text": { "type": "string", "maxLength": 45000 },
+        "charCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pdfId", "pageNumber", "text", "charCount", "createdAt"]
+    },
+    "ProcessingChunk": {
+      "title": "ProcessingChunk",
+      "description": "Manageable section chunk of a PDF for AI processing and retry tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pdfId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lawId": { "type": "string", "maxLength": 128 },
+        "chapterTitle": { "type": "string", "maxLength": 200 },
+        "chunkIndex": { "type": "integer" },
+        "startPage": { "type": "integer" },
+        "endPage": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "processing", "done", "error"] },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "itemsGenerated": { "type": "integer" },
+        "attempts": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pdfId", "lawId", "chapterTitle", "chunkIndex", "startPage", "endPage", "status", "errorMessage", "itemsGenerated", "attempts", "createdAt", "updatedAt"]
+    },
+    "StudyItem": {
+      "title": "StudyItem",
+      "description": "Generated or user-authored study item linked to a source PDF page.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pdfId": { "type": "string", "maxLength": 128 },
+        "pdfTitle": { "type": "string", "maxLength": 200 },
+        "lawId": { "type": "string", "maxLength": 128 },
+        "lawName": { "type": "string", "maxLength": 160 },
+        "chapterTitle": { "type": "string", "maxLength": 200 },
+        "sectionNumber": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["provision", "definition", "mcq", "written", "viva"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "originalText": { "type": "string", "maxLength": 12000 },
+        "explanationBn": { "type": "string", "maxLength": 10000 },
+        "question": { "type": "string", "maxLength": 2000 },
+        "options": { "type": "array", "description": "Up to 4 MCQ options." },
+        "correctIndex": { "type": "integer" },
+        "modelAnswer": { "type": "string", "maxLength": 12000 },
+        "sourcePage": { "type": "integer" },
+        "sourceEndPage": { "type": "integer" },
+        "sourceQuote": { "type": "string", "maxLength": 1200 },
+        "needsReview": { "type": "boolean" },
+        "uncertaintyNote": { "type": "string", "maxLength": 600 },
+        "isEditedByUser": { "type": "boolean" },
+        "isBookmarked": { "type": "boolean" },
+        "isMastered": { "type": "boolean" },
+        "personalNote": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pdfId", "pdfTitle", "lawId", "lawName", "chapterTitle", "sectionNumber", "type", "title", "originalText", "explanationBn", "question", "options", "correctIndex", "modelAnswer", "sourcePage", "sourceEndPage", "sourceQuote", "needsReview", "uncertaintyNote", "isEditedByUser", "isBookmarked", "isMastered", "personalNote", "createdAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Immutable completed mock exam or timed test record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mode": { "type": "string", "enum": ["mock", "law", "chapter", "bookmarks", "timed"] },
+        "lawId": { "type": "string", "maxLength": 128 },
+        "durationSeconds": { "type": "integer" },
+        "elapsedSeconds": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "answeredCount": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "finalScore": { "type": "number" },
+        "scorePercent": { "type": "number" },
+        "negativeMarking": { "type": "boolean" },
+        "questionIds": { "type": "array", "description": "Up to 100 question item IDs." },
+        "answers": { "type": "array", "description": "Selected option indices (-1 for unanswered)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "mode", "lawId", "durationSeconds", "elapsedSeconds", "totalQuestions", "answeredCount", "correctCount", "wrongCount", "finalScore", "scorePercent", "negativeMarking", "questionIds", "answers", "createdAt"]
+    },
+    "DailyStudyLog": {
+      "title": "DailyStudyLog",
+      "description": "Daily study tracking metrics keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "studyMinutes": { "type": "integer" },
+        "mcqsPracticed": { "type": "integer" },
+        "mcqsCorrect": { "type": "integer" },
+        "provisionsRead": { "type": "integer" },
+        "examsCompleted": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "studyMinutes", "mcqsPracticed", "mcqsCorrect", "provisionsRead", "examsCompleted", "updatedAt"]
+    },
+    "PersonalNote": {
+      "title": "PersonalNote",
+      "description": "Standalone personal study note with optional law and PDF page reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "lawId": { "type": "string", "maxLength": 128 },
+        "lawName": { "type": "string", "maxLength": 160 },
+        "sectionRef": { "type": "string", "maxLength": 80 },
+        "sourcePdfId": { "type": "string", "maxLength": 128 },
+        "sourcePage": { "type": "integer" },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "content", "lawId", "lawName", "sectionRef", "sourcePdfId", "sourcePage", "isPinned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and exam settings."
+    },
+    "/users/{userId}/laws/{lawId}": {
+      "schema": { "$ref": "#/entities/Law" },
+      "description": "User's law subjects and statutes."
+    },
+    "/users/{userId}/pdfs/{pdfId}": {
+      "schema": { "$ref": "#/entities/PdfDocument" },
+      "description": "Uploaded PDF records with hash and processing state."
+    },
+    "/users/{userId}/pdfs/{pdfId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/PdfPage" },
+      "description": "Extracted plain text per PDF page."
+    },
+    "/users/{userId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ProcessingChunk" },
+      "description": "Manageable section chunks for Gemini processing and retries."
+    },
+    "/users/{userId}/studyItems/{itemId}": {
+      "schema": { "$ref": "#/entities/StudyItem" },
+      "description": "Saved provisions, definitions, MCQs, written Q&A, and viva Q&A."
+    },
+    "/users/{userId}/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Completed mock exam and timed test history."
+    },
+    "/users/{userId}/dailyLogs/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyStudyLog" },
+      "description": "Daily study minutes, MCQs, and progress logs."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/PersonalNote" },
+      "description": "Standalone personal study notes."
+    }
+  }
+}
