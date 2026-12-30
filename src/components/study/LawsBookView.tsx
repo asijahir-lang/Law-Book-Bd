@@ -858,9 +858,9 @@ export function LawsBookView({
                     <span className="hidden font-mono-num text-[#6B7A72] sm:inline dark:text-[#8E9F96]">
                       {toBnNum(readInLaw)}/{toBnNum(lawSections.length)} পঠিত
                     </span>
-                    <span className={`font-medium ${theme.textColor} ${theme.darkTextColor}`}>
-                      {toBnNum(law.pageCount)} পৃ.
-                      <span className="hidden sm:inline"> PDF</span>
+                    <span className={`font-mono-num font-semibold ${theme.textColor} ${theme.darkTextColor}`}>
+                      {toBnNum(percent)}%
+                      <span className="hidden sm:inline"> পড়া হয়েছে</span>
                     </span>
                   </div>
                 </div>
