@@ -740,53 +740,56 @@ export function LawsBookView({
   const totalSections = ALL_SECTIONS.length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Compact Overview Banner */}
-      <section className="overflow-hidden rounded-2xl border border-[#E3E7E3] bg-white p-4 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
-        <div className="flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-medium tracking-wide text-[#9A7428] dark:text-[#C99D4A]">
+      <section className="overflow-hidden rounded-2xl border border-[#E3E7E3] bg-white px-3.5 py-3 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
+        <div className="flex flex-col gap-2.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl space-y-1 sm:space-y-2">
+            <p className="text-[10px] font-medium tracking-wide text-[#9A7428] sm:text-xs dark:text-[#C99D4A]">
               সকল মূল PDF সংযুক্ত · অফলাইন রেডি · কোনো লগইন নেই
             </p>
-            <h1 className="font-serif-bn text-2xl font-bold tracking-tight text-[#18221E] sm:text-3xl dark:text-[#EDF2EF]">
+            <h1 className="font-serif-bn text-[18px] font-bold leading-tight tracking-tight text-[#18221E] sm:text-3xl dark:text-[#EDF2EF]">
               বাংলাদেশ বার কাউন্সিল বইয়ের তাক
             </h1>
-            <p className="text-sm leading-relaxed text-[#4C5B54] dark:text-[#A6B5AE]">
-              যেকোনো বইয়ের আইকনে ট্যাপ করলে বইটির ভেতরে ঢুকতে পারবেন—উপরেই মূল PDF সংযুক্ত থাকবে এবং নিচে অধ্যায়ভিত্তিক প্রতিটি ধারা ক্লিক করলেই ব্যাখ্যা খুলে যাবে।
+            <p className="text-[11px] leading-snug text-[#4C5B54] sm:text-sm sm:leading-relaxed dark:text-[#A6B5AE]">
+              যেকোনো বইয়ে ট্যাপ করে মূল PDF ও অধ্যায়ভিত্তিক ধারা ও ব্যাখ্যা পড়ুন।
             </p>
           </div>
 
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 lg:min-w-[360px]">
-            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
+            <div className="min-w-0 rounded-lg border border-[#E3E7E3] bg-[#F8F9F6] px-1 py-1.5 text-center sm:rounded-xl sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-[13px] font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_LAWS.length)}
               </div>
-              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+              <div className="mt-0.5 text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
                 মূল বই
               </div>
             </div>
-            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
+            <div className="min-w-0 rounded-lg border border-[#E3E7E3] bg-[#F8F9F6] px-1 py-1.5 text-center sm:rounded-xl sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-[13px] font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_MCQS.length)}
               </div>
-              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
-                MCQ প্রশ্ন
+              <div className="mt-0.5 text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                <span className="sm:hidden">MCQ</span>
+                <span className="hidden sm:inline">MCQ প্রশ্ন</span>
               </div>
             </div>
-            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
+            <div className="min-w-0 rounded-lg border border-[#E3E7E3] bg-[#F8F9F6] px-1 py-1.5 text-center sm:rounded-xl sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-[13px] font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_WRITTEN.length + ALL_VIVA.length)}
               </div>
-              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
-                লিখিত ও ভাইভা
+              <div className="mt-0.5 whitespace-nowrap text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                <span className="sm:hidden">লিখিত/ভাইভা</span>
+                <span className="hidden sm:inline">লিখিত ও ভাইভা</span>
               </div>
             </div>
-            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-[13px] font-bold leading-tight whitespace-nowrap text-[#9A7428] sm:text-xl dark:text-[#C99D4A]">
+            <div className="min-w-0 rounded-lg border border-[#E3E7E3] bg-[#F8F9F6] px-1 py-1.5 text-center sm:rounded-xl sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-[12px] font-bold leading-tight whitespace-nowrap text-[#9A7428] sm:text-xl dark:text-[#C99D4A]">
                 {toBnNum(readCount)}/{toBnNum(totalSections)}
               </div>
-              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
-                পড়া হয়েছে
+              <div className="mt-0.5 text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                <span className="sm:hidden">পঠিত</span>
+                <span className="hidden sm:inline">পড়া হয়েছে</span>
               </div>
             </div>
           </div>
