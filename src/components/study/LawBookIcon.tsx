@@ -297,7 +297,7 @@ export function LawBookIcon({ lawId, size = 'sm' }: LawBookIconProps) {
   return (
     <div
       className={`relative shrink-0 select-none ${
-        isMd ? 'h-[58px] w-[48px]' : 'h-[48px] w-[40px]'
+        isMd ? 'h-[58px] w-[48px]' : 'h-[44px] w-[36px] sm:h-[48px] sm:w-[40px]'
       }`}
       aria-hidden="true"
     >

@@ -38,6 +38,8 @@ interface LawsBookViewProps {
   onChangeChapter: (chapter: string) => void;
   expandedBookItemId: string | null;
   onOpenBookItem: (itemId: string | null) => void;
+  bulkCollapseSignal?: number;
+  onBulkExpandChange?: (active: boolean) => void;
   readSectionIds: string[];
   bookmarkedIds: string[];
   onToggleRead: (sectionId: string) => void;
@@ -55,6 +57,8 @@ export function LawsBookView({
   onChangeChapter,
   expandedBookItemId,
   onOpenBookItem,
+  bulkCollapseSignal = 0,
+  onBulkExpandChange,
   readSectionIds,
   bookmarkedIds,
   onToggleRead,
@@ -73,6 +77,16 @@ export function LawsBookView({
     setShowMetaInfo(false);
     setShowInlinePdf(false);
   }, [openBookId]);
+
+  useEffect(() => {
+    if (bulkCollapseSignal > 0) {
+      setBulkExpandedIds([]);
+    }
+  }, [bulkCollapseSignal]);
+
+  useEffect(() => {
+    onBulkExpandChange?.(bulkExpandedIds.length > 0);
+  }, [bulkExpandedIds.length, onBulkExpandChange]);
 
   const activeBook = useMemo(
     () => (openBookId ? ALL_LAWS.find((l) => l.id === openBookId) || null : null),
@@ -728,8 +742,8 @@ export function LawsBookView({
   return (
     <div className="space-y-6">
       {/* Compact Overview Banner */}
-      <section className="overflow-hidden rounded-2xl border border-[#E3E7E3] bg-white p-5 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <section className="overflow-hidden rounded-2xl border border-[#E3E7E3] bg-white p-4 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
+        <div className="flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-medium tracking-wide text-[#9A7428] dark:text-[#C99D4A]">
               সকল মূল PDF সংযুক্ত · অফলাইন রেডি · কোনো লগইন নেই
@@ -742,30 +756,38 @@ export function LawsBookView({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:min-w-[360px]">
-            <div className="rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] p-3 dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-xl font-bold text-[#0B4F3A] dark:text-[#34A882]">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 lg:min-w-[360px]">
+            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_LAWS.length)}
               </div>
-              <div className="text-xs text-[#596861] dark:text-[#98A8A0]">মূল বই</div>
+              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                মূল বই
+              </div>
             </div>
-            <div className="rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] p-3 dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-xl font-bold text-[#0B4F3A] dark:text-[#34A882]">
+            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_MCQS.length)}
               </div>
-              <div className="text-xs text-[#596861] dark:text-[#98A8A0]">MCQ প্রশ্ন</div>
+              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                MCQ প্রশ্ন
+              </div>
             </div>
-            <div className="rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] p-3 dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-xl font-bold text-[#0B4F3A] dark:text-[#34A882]">
+            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-sm font-bold leading-tight text-[#0B4F3A] sm:text-xl dark:text-[#34A882]">
                 {toBnNum(ALL_WRITTEN.length + ALL_VIVA.length)}
               </div>
-              <div className="text-xs text-[#596861] dark:text-[#98A8A0]">লিখিত ও ভাইভা</div>
+              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                লিখিত ও ভাইভা
+              </div>
             </div>
-            <div className="rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] p-3 dark:border-[#23332D] dark:bg-[#0D1412]">
-              <div className="font-mono-num text-xl font-bold text-[#9A7428] dark:text-[#C99D4A]">
+            <div className="min-w-0 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-1.5 py-2 text-center sm:p-3 sm:text-left dark:border-[#23332D] dark:bg-[#0D1412]">
+              <div className="font-mono-num text-[13px] font-bold leading-tight whitespace-nowrap text-[#9A7428] sm:text-xl dark:text-[#C99D4A]">
                 {toBnNum(readCount)}/{toBnNum(totalSections)}
               </div>
-              <div className="text-xs text-[#596861] dark:text-[#98A8A0]">পড়া হয়েছে</div>
+              <div className="mt-0.5 truncate text-[10px] leading-tight text-[#596861] sm:text-xs dark:text-[#98A8A0]">
+                পড়া হয়েছে
+              </div>
             </div>
           </div>
         </div>
@@ -782,7 +804,7 @@ export function LawsBookView({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
           {ALL_LAWS.map((law, index) => {
             const theme = BOOK_THEMES[law.id];
             const counts = getLawSectionCounts(law.id);
@@ -796,45 +818,46 @@ export function LawsBookView({
                 key={law.id}
                 type="button"
                 onClick={() => handleOpenBook(law.id)}
-                className="group flex h-full min-h-[146px] flex-col rounded-2xl border border-[#E3E7E3] bg-white p-3 text-left transition-all duration-150 hover:border-[#0B4F3A] active:scale-[0.985] sm:p-3.5 dark:border-[#23332D] dark:bg-[#141F1B] dark:hover:border-[#34A882]"
+                className="group relative flex h-full min-h-[118px] flex-col items-center rounded-xl border border-[#E3E7E3] bg-white px-1 py-2 text-center transition-all duration-150 hover:border-[#0B4F3A] active:scale-[0.985] sm:min-h-[146px] sm:items-start sm:rounded-2xl sm:p-3.5 sm:text-left dark:border-[#23332D] dark:bg-[#141F1B] dark:hover:border-[#34A882]"
               >
                 {/* Top row: Compact sculpted book emblem + volume numeral */}
-                <div className="flex w-full items-start justify-between gap-2">
+                <div className="flex w-full items-start justify-center sm:justify-between sm:gap-2">
                   <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
                     <LawBookIcon lawId={law.id} size="sm" />
                   </div>
-                  <div className="flex items-center gap-0.5 text-[#7A8881] dark:text-[#819289]">
-                    <span className="font-mono-num text-[11px] font-medium">
+                  <div className="absolute right-1 top-1 flex items-center gap-0.5 text-[#7A8881] sm:static dark:text-[#819289]">
+                    <span className="font-mono-num text-[9px] font-medium sm:text-[11px]">
                       {toBnNum(index + 1).padStart(2, '০')}
                     </span>
-                    <ChevronRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    <ChevronRight className="hidden h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
                   </div>
                 </div>
 
                 {/* Title */}
-                <h3 className="mt-2.5 font-serif-bn text-[13px] font-bold leading-snug text-[#18221E] sm:text-sm dark:text-[#EDF2EF]">
+                <h3 className="mt-1.5 line-clamp-2 font-serif-bn text-[10px] font-bold leading-tight text-[#18221E] sm:mt-2.5 sm:text-sm sm:leading-snug dark:text-[#EDF2EF]">
                   {law.nameBn}
                 </h3>
 
-                {/* Quiet unboxed metadata */}
-                <p className="mt-1 line-clamp-1 text-[11px] text-[#596861] dark:text-[#98A8A0]">
+                {/* Quiet unboxed metadata (shown from sm upward for clean 4-col mobile cards) */}
+                <p className="mt-1 hidden line-clamp-1 text-[11px] text-[#596861] sm:block dark:text-[#98A8A0]">
                   {toBnNum(counts.sections)} ধারা · {toBnNum(counts.mcqs)} MCQ
                 </p>
 
                 {/* Progress strip */}
-                <div className="mt-auto w-full space-y-1 pt-2.5">
+                <div className="mt-auto w-full space-y-1 pt-1.5 sm:pt-2.5">
                   <div className="h-1 w-full overflow-hidden rounded-full bg-[#E9EEEA] dark:bg-[#22312B]">
                     <div
                       className={`h-full rounded-full transition-all ${theme.accentBar} ${theme.darkAccentBar}`}
                       style={{ width: `${percent}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-mono-num text-[#6B7A72] dark:text-[#8E9F96]">
+                  <div className="flex items-center justify-center text-[9px] sm:justify-between sm:text-[10px]">
+                    <span className="hidden font-mono-num text-[#6B7A72] sm:inline dark:text-[#8E9F96]">
                       {toBnNum(readInLaw)}/{toBnNum(lawSections.length)} পঠিত
                     </span>
                     <span className={`font-medium ${theme.textColor} ${theme.darkTextColor}`}>
-                      {toBnNum(law.pageCount)} পৃ. PDF
+                      {toBnNum(law.pageCount)} পৃ.
+                      <span className="hidden sm:inline"> PDF</span>
                     </span>
                   </div>
                 </div>
