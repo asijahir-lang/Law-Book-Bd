@@ -20,6 +20,7 @@ export function WrittenView({
   onOpenPdf,
 }: WrittenViewProps) {
   const [openIds, setOpenIds] = useState<string[]>([ALL_WRITTEN[0]?.id || '']);
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
   const query = globalSearch.trim().toLowerCase();
 
   const filtered = useMemo(() => {
@@ -82,12 +83,12 @@ export function WrittenView({
         {filtered.map((item, idx) => {
           const law = LAW_BY_ID[item.lawId];
           const isOpen = openIds.includes(item.id);
-          const isBookmarked = bookmarkedIds.includes(item.id);
+          const isBookmarked = bookmarkedSet.has(item.id);
 
           return (
             <article
               key={item.id}
-              className="rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
+              className="cv-auto rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs text-[#596861] dark:text-[#98A8A0]">

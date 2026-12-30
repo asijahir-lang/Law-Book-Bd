@@ -30,6 +30,11 @@
     outline-color: #0B4F3A;
   }
 
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -88,4 +93,18 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-author-modern {
+  font-family: "Aranya Unicode", "Aranyak", "Aranya", "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+.cv-auto-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
 }

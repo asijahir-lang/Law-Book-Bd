@@ -15,6 +15,8 @@ import { buildTestResult, formatDurationBn } from '../../lib/localStudyStore';
 
 interface ModelTestViewProps {
   onCompleteTest: (result: ModelTestResult) => void;
+  isTestOpen?: boolean;
+  onTestOpenChange?: (open: boolean) => void;
 }
 
 const OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ'];
@@ -28,7 +30,11 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
-export function ModelTestView({ onCompleteTest }: ModelTestViewProps) {
+export function ModelTestView({
+  onCompleteTest,
+  isTestOpen = false,
+  onTestOpenChange,
+}: ModelTestViewProps) {
   const [lawFilter, setLawFilter] = useState<LawId | 'all'>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
   const [questionCount, setQuestionCount] = useState(20);
@@ -95,6 +101,16 @@ export function ModelTestView({ onCompleteTest }: ModelTestViewProps) {
     }
   }, [activeQuestions, result, remainingSeconds, totalDurationSeconds, answers, finishExam]);
 
+  const prevTestOpenRef = useRef(isTestOpen);
+  useEffect(() => {
+    if (prevTestOpenRef.current && !isTestOpen) {
+      setActiveQuestions(null);
+      setResult(null);
+      submittedRef.current = false;
+    }
+    prevTestOpenRef.current = isTestOpen;
+  }, [isTestOpen]);
+
   const startExam = () => {
     if (availablePool.length === 0) return;
     submittedRef.current = false;
@@ -106,12 +122,14 @@ export function ModelTestView({ onCompleteTest }: ModelTestViewProps) {
     setTotalDurationSeconds(durSec);
     setRemainingSeconds(durSec);
     setResult(null);
+    onTestOpenChange?.(true);
   };
 
   const resetToSetup = () => {
     setActiveQuestions(null);
     setResult(null);
     submittedRef.current = false;
+    onTestOpenChange?.(false);
   };
 
   // --- Result View ---

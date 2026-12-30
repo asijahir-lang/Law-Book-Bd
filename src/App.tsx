@@ -17,7 +17,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { BookmarksBackupView } from './components/study/BookmarksBackupView';
@@ -31,6 +31,7 @@ import { SectionsView } from './components/study/SectionsView';
 import { VivaView } from './components/study/VivaView';
 import { WrittenView } from './components/study/WrittenView';
 import {
+  ALL_LAWS,
   SECTION_MENU,
   getTodayKey,
   toBnNum,
@@ -41,6 +42,85 @@ import {
   type PersistedStudyState,
 } from './data';
 import { getOrCreateDailyLog, loadStudyState, saveStudyState } from './lib/localStudyStore';
+
+interface NavState {
+  section: AppSection;
+  lawId: LawId | 'all';
+  openBookId: LawId | null;
+  bookChapter: string;
+  expandedBookItemId: string | null;
+  mobileMenuOpen: boolean;
+  pdfPreview: { lawId: LawId; page: number } | null;
+  installGuideOpen: boolean;
+  modelTestOpen: boolean;
+}
+
+interface ExitMarker {
+  __lsbExit: true;
+  step: 0;
+}
+
+interface GuardMarker {
+  __lsbGuard: true;
+  step: 1;
+}
+
+function isGuardMarker(value: unknown): value is GuardMarker {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      (value as Record<string, unknown>).__lsbGuard === true,
+  );
+}
+
+function isExitMarker(value: unknown): value is ExitMarker {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      (value as Record<string, unknown>).__lsbExit === true,
+  );
+}
+
+const ROOT_NAV: NavState = {
+  section: 'laws',
+  lawId: 'all',
+  openBookId: null,
+  bookChapter: 'all',
+  expandedBookItemId: null,
+  mobileMenuOpen: false,
+  pdfPreview: null,
+  installGuideOpen: false,
+  modelTestOpen: false,
+};
+
+function getImmediateParentNav(cur: NavState): NavState | null {
+  if (cur.pdfPreview) {
+    return { ...cur, pdfPreview: null };
+  }
+  if (cur.installGuideOpen) {
+    return { ...cur, installGuideOpen: false };
+  }
+  if (cur.mobileMenuOpen) {
+    return { ...cur, mobileMenuOpen: false };
+  }
+  if (cur.section === 'model_test' && cur.modelTestOpen) {
+    return { ...cur, modelTestOpen: false };
+  }
+  if (cur.section === 'laws' && cur.openBookId !== null) {
+    if (cur.expandedBookItemId !== null) {
+      // ব্যাখ্যা -> ধারা (stay at current scroll position)
+      return { ...cur, expandedBookItemId: null };
+    }
+    // ধারা -> মূল পাঠ (bookshelf)
+    return { ...cur, openBookId: null, bookChapter: 'all', expandedBookItemId: null };
+  }
+  if (cur.section !== 'laws') {
+    // যেকোনো ট্যাব/সেকশন -> মূল পাঠ (bookshelf)
+    return ROOT_NAV;
+  }
+  // মূল পাঠ -> exit app
+  return null;
+}
 
 const SECTION_ICON: Record<AppSection, typeof BookOpen> = {
   laws: Scale,
@@ -73,11 +153,162 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<{ law: LawMeta; page: number } | null>(null);
   const [openBookId, setOpenBookId] = useState<LawId | null>(null);
+  const [bookChapter, setBookChapter] = useState<string>('all');
+  const [expandedBookItemId, setExpandedBookItemId] = useState<string | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [modelTestOpen, setModelTestOpen] = useState(false);
+  const [showExitHint, setShowExitHint] = useState(false);
 
-  // Sync state to localStorage
+  const navCoreRef = useRef<NavState>(ROOT_NAV);
+  const exitArmedRef = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
+  const historyInitializedRef = useRef(false);
+
+  const clearExitHint = useCallback(() => {
+    exitArmedRef.current = false;
+    setShowExitHint(false);
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+  }, []);
+
+  const applyNavCore = useCallback((next: NavState, scrollIfChanged = false) => {
+    const prev = navCoreRef.current;
+    navCoreRef.current = next;
+    setActiveSection(next.section);
+    setSelectedLawId(next.lawId);
+    setOpenBookId(next.openBookId);
+    setBookChapter(next.bookChapter);
+    setExpandedBookItemId(next.expandedBookItemId);
+    setMobileMenuOpen(next.mobileMenuOpen);
+    setInstallGuideOpen(next.installGuideOpen);
+    setModelTestOpen(next.modelTestOpen);
+    if (next.pdfPreview) {
+      const law = ALL_LAWS.find((l) => l.id === next.pdfPreview!.lawId);
+      setPdfPreview(law ? { law, page: next.pdfPreview.page } : null);
+    } else {
+      setPdfPreview(null);
+    }
+    if (
+      scrollIfChanged &&
+      (prev.section !== next.section || prev.openBookId !== next.openBookId)
+    ) {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, []);
+
+  const pushGuardEntry = useCallback(() => {
+    try {
+      if (!isGuardMarker(window.history.state)) {
+        const guard: GuardMarker = { __lsbGuard: true, step: 1 };
+        window.history.pushState(guard, '');
+      }
+    } catch {
+      // Ignore History API errors in restricted environments
+    }
+  }, []);
+
+  const updateNav = useCallback(
+    (next: NavState, scrollIfChanged = false) => {
+      clearExitHint();
+      applyNavCore(next, scrollIfChanged);
+      pushGuardEntry();
+    },
+    [applyNavCore, clearExitHint, pushGuardEntry],
+  );
+
+  // Fixed 2-slot history guard: [exitMarker (step 0), guardMarker (step 1)]
+  // Hardware Back always moves directly up one logical level:
+  // Overlay -> Active Test -> Explanation -> Section List (Book) -> Home (Bookshelf) -> Double-back Exit
   useEffect(() => {
-    saveStudyState(state);
+    if (!historyInitializedRef.current) {
+      historyInitializedRef.current = true;
+      try {
+        const existing = window.history.state;
+        if (isGuardMarker(existing)) {
+          // Already on guard entry
+        } else if (isExitMarker(existing)) {
+          const guard: GuardMarker = { __lsbGuard: true, step: 1 };
+          window.history.pushState(guard, '');
+        } else {
+          const exitState: ExitMarker = { __lsbExit: true, step: 0 };
+          const guard: GuardMarker = { __lsbGuard: true, step: 1 };
+          window.history.replaceState(exitState, '');
+          window.history.pushState(guard, '');
+        }
+      } catch {
+        // Ignore History API errors in restricted environments
+      }
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const incoming = event.state;
+      if (isExitMarker(incoming)) {
+        const cur = navCoreRef.current;
+        const parent = getImmediateParentNav(cur);
+
+        if (parent !== null) {
+          clearExitHint();
+          const shouldScroll = parent.section !== cur.section || parent.openBookId !== cur.openBookId;
+          applyNavCore(parent, shouldScroll);
+          pushGuardEntry();
+          return;
+        }
+
+        // Already at Home (মূল পাঠ): double-back within 2.2s exits app
+        if (exitArmedRef.current) {
+          clearExitHint();
+          window.history.back();
+          return;
+        }
+        exitArmedRef.current = true;
+        setShowExitHint(true);
+        if (exitTimerRef.current !== null) {
+          window.clearTimeout(exitTimerRef.current);
+        }
+        exitTimerRef.current = window.setTimeout(() => {
+          exitArmedRef.current = false;
+          setShowExitHint(false);
+          exitTimerRef.current = null;
+        }, 2200);
+        pushGuardEntry();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, [applyNavCore, clearExitHint, pushGuardEntry]);
+
+  // Debounced sync to localStorage (flushed on background/unload)
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      saveStudyState(state);
+    }, 150);
+    return () => window.clearTimeout(timer);
   }, [state]);
+
+  useEffect(() => {
+    const flush = () => saveStudyState(latestStateRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+    };
+  }, []);
 
   // Apply dark mode class on documentElement
   useEffect(() => {
@@ -89,15 +320,90 @@ export default function App() {
     }
   }, [state.theme]);
 
-  const navigateTo = useCallback((section: AppSection, lawId?: LawId | 'all') => {
-    setActiveSection(section);
-    if (section === 'laws' && lawId === undefined) {
-      setOpenBookId(null);
-    }
-    if (lawId !== undefined) setSelectedLawId(lawId);
-    setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, []);
+  const navigateTo = useCallback(
+    (section: AppSection, lawId?: LawId | 'all') => {
+      const cur = navCoreRef.current;
+      const next: NavState = {
+        section,
+        lawId: lawId !== undefined ? lawId : cur.lawId,
+        openBookId: section === 'laws' && lawId === undefined ? null : cur.openBookId,
+        bookChapter: section === 'laws' && lawId === undefined ? 'all' : cur.bookChapter,
+        expandedBookItemId:
+          section === 'laws' && lawId === undefined ? null : cur.expandedBookItemId,
+        mobileMenuOpen: false,
+        pdfPreview: null,
+        installGuideOpen: false,
+        modelTestOpen: false,
+      };
+      updateNav(next, true);
+    },
+    [updateNav],
+  );
+
+  const handleOpenBookChange = useCallback(
+    (bookId: LawId | null) => {
+      const cur = navCoreRef.current;
+      if (bookId === null) {
+        updateNav(
+          { ...cur, openBookId: null, bookChapter: 'all', expandedBookItemId: null },
+          true,
+        );
+        return;
+      }
+      updateNav(
+        { ...cur, section: 'laws', openBookId: bookId, bookChapter: 'all', expandedBookItemId: null },
+        true,
+      );
+    },
+    [updateNav],
+  );
+
+  const handleBookChapterChange = useCallback(
+    (chapter: string) => {
+      const cur = navCoreRef.current;
+      if (chapter === cur.bookChapter && !cur.expandedBookItemId) return;
+      updateNav({ ...cur, bookChapter: chapter, expandedBookItemId: null }, false);
+    },
+    [updateNav],
+  );
+
+  const handleBookItemOpenChange = useCallback(
+    (itemId: string | null) => {
+      const cur = navCoreRef.current;
+      if (cur.expandedBookItemId === itemId) return;
+      updateNav({ ...cur, expandedBookItemId: itemId }, false);
+    },
+    [updateNav],
+  );
+
+  const openMobileMenu = useCallback(() => {
+    const cur = navCoreRef.current;
+    if (cur.mobileMenuOpen) return;
+    updateNav({ ...cur, mobileMenuOpen: true });
+  }, [updateNav]);
+
+  const closeMobileMenu = useCallback(() => {
+    const cur = navCoreRef.current;
+    updateNav({ ...cur, mobileMenuOpen: false });
+  }, [updateNav]);
+
+  const handleInstallGuideChange = useCallback(
+    (open: boolean) => {
+      const cur = navCoreRef.current;
+      if (cur.installGuideOpen === open) return;
+      updateNav({ ...cur, installGuideOpen: open });
+    },
+    [updateNav],
+  );
+
+  const handleModelTestOpenChange = useCallback(
+    (open: boolean) => {
+      const cur = navCoreRef.current;
+      if (cur.modelTestOpen === open) return;
+      updateNav({ ...cur, modelTestOpen: open }, true);
+    },
+    [updateNav],
+  );
 
   const toggleTheme = useCallback(() => {
     setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }));
@@ -207,15 +513,24 @@ export default function App() {
     }));
   }, []);
 
-  const openPdf = useCallback((law: LawMeta, page = 1) => {
-    setPdfPreview({ law, page });
-  }, []);
+  const openPdf = useCallback(
+    (law: LawMeta, page = 1) => {
+      const cur = navCoreRef.current;
+      updateNav({ ...cur, pdfPreview: { lawId: law.id, page } });
+    },
+    [updateNav],
+  );
+
+  const closePdf = useCallback(() => {
+    const cur = navCoreRef.current;
+    updateNav({ ...cur, pdfPreview: null });
+  }, [updateNav]);
 
   const activeMeta = SECTION_MENU.find((m) => m.id === activeSection) || SECTION_MENU[0];
 
   return (
     <ErrorBoundary>
-      <div className="min-h-[100dvh] bg-[#F8F9F6] text-[#18221E] transition-colors dark:bg-[#0D1412] dark:text-[#EDF2EF]">
+      <div className="min-h-[100dvh] bg-[#F8F9F6] text-[#18221E] dark:bg-[#0D1412] dark:text-[#EDF2EF]">
         {/* Desktop Left Sidebar */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[#E3E7E3] bg-white lg:flex dark:border-[#23332D] dark:bg-[#141F1B]">
           <div className="flex h-16 items-center gap-2.5 border-b border-[#E3E7E3] px-5 dark:border-[#23332D]">
@@ -268,7 +583,10 @@ export default function App() {
           </nav>
 
           <div className="border-t border-[#E3E7E3] p-4 dark:border-[#23332D]">
-            <PWAInstallButton />
+            <PWAInstallButton
+              guideOpen={installGuideOpen}
+              onGuideOpenChange={handleInstallGuideChange}
+            />
             <p className="mt-2.5 text-[11px] text-[#596861] dark:text-[#98A8A0]">
               ৮টি মূল আইন · ৫৭ পৃষ্ঠা PDF সংরক্ষিত
             </p>
@@ -278,11 +596,11 @@ export default function App() {
         {/* Main Shell */}
         <div className="flex min-h-[100dvh] flex-col lg:pl-[264px]">
           {/* Compact Top Header (52px mobile, 64px desktop) */}
-          <header className="sticky top-0 z-20 flex h-[54px] items-center justify-between gap-2 border-b border-[#E3E7E3] bg-white/95 px-3 backdrop-blur-sm sm:px-6 lg:h-16 dark:border-[#23332D] dark:bg-[#141F1B]/95">
+          <header className="sticky top-0 z-20 flex h-[54px] items-center justify-between gap-2 border-b border-[#E3E7E3] bg-white px-3 sm:px-6 lg:h-16 dark:border-[#23332D] dark:bg-[#141F1B]">
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(true)}
+                onClick={openMobileMenu}
                 aria-label="মেনু খুলুন"
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#18221E] hover:bg-[#F3F6F3] dark:text-[#EDF2EF] dark:hover:bg-[#1D2C26]"
               >
@@ -322,7 +640,11 @@ export default function App() {
 
             <div className="flex shrink-0 items-center gap-1.5">
               <div className="lg:hidden">
-                <PWAInstallButton compact />
+                <PWAInstallButton
+                  compact
+                  guideOpen={installGuideOpen}
+                  onGuideOpenChange={handleInstallGuideChange}
+                />
               </div>
               <button
                 type="button"
@@ -340,7 +662,11 @@ export default function App() {
             {activeSection === 'laws' && (
               <LawsBookView
                 openBookId={openBookId}
-                onOpenBook={setOpenBookId}
+                onOpenBook={handleOpenBookChange}
+                selectedChapter={bookChapter}
+                onChangeChapter={handleBookChapterChange}
+                expandedBookItemId={expandedBookItemId}
+                onOpenBookItem={handleBookItemOpenChange}
                 readSectionIds={state.readSectionIds}
                 bookmarkedIds={state.bookmarkedIds}
                 onToggleRead={toggleRead}
@@ -414,7 +740,11 @@ export default function App() {
             )}
 
             {activeSection === 'model_test' && (
-              <ModelTestView onCompleteTest={completeModelTest} />
+              <ModelTestView
+                onCompleteTest={completeModelTest}
+                isTestOpen={modelTestOpen}
+                onTestOpenChange={handleModelTestOpenChange}
+              />
             )}
 
             {(activeSection === 'results' || activeSection === 'progress') && (
@@ -440,7 +770,7 @@ export default function App() {
 
         {/* Mobile Bottom Tab Bar (64px) */}
         <nav
-          className="pb-safe fixed inset-x-0 bottom-0 z-20 flex h-[64px] items-center justify-around border-t border-[#E3E7E3] bg-white/95 backdrop-blur-sm lg:hidden dark:border-[#23332D] dark:bg-[#141F1B]/95"
+          className="pb-safe fixed inset-x-0 bottom-0 z-20 flex h-[64px] items-center justify-around border-t border-[#E3E7E3] bg-white lg:hidden dark:border-[#23332D] dark:bg-[#141F1B]"
           aria-label="মোবাইল নেভিগেশন"
         >
           {MOBILE_TABS.map((tab) => {
@@ -454,7 +784,7 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() =>
-                  tab.id === 'menu' ? setMobileMenuOpen(true) : navigateTo(tab.id)
+                  tab.id === 'menu' ? openMobileMenu() : navigateTo(tab.id)
                 }
                 className={`flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                   isActive
@@ -476,7 +806,7 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label="সকল ১২টি বিভাগ"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={closeMobileMenu}
           >
             <div
               className="pb-safe max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
@@ -488,7 +818,7 @@ export default function App() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={closeMobileMenu}
                   aria-label="বন্ধ করুন"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#596861] hover:bg-[#F3F6F3] dark:text-[#98A8A0] dark:hover:bg-[#1D2C26]"
                 >
@@ -528,8 +858,21 @@ export default function App() {
           <PdfPreviewModal
             law={pdfPreview.law}
             page={pdfPreview.page}
-            onClose={() => setPdfPreview(null)}
+            onClose={closePdf}
           />
+        )}
+
+        {/* Double-Back-to-Exit Toast */}
+        {showExitHint && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 lg:bottom-8"
+          >
+            <div className="rounded-xl bg-[#18221E] px-4 py-2.5 text-center text-xs font-medium text-white shadow-lg dark:bg-[#EDF2EF] dark:text-[#18221E]">
+              অ্যাপ থেকে বের হতে আবার ব্যাক বাটন চাপুন
+            </div>
+          </div>
         )}
       </div>
     </ErrorBoundary>

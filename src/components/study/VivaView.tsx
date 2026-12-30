@@ -23,6 +23,8 @@ export function VivaView({
 }: VivaViewProps) {
   const [category, setCategory] = useState<VivaQuestion['category'] | 'all'>('all');
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
+  const revealedSet = useMemo(() => new Set(revealedIds), [revealedIds]);
   const query = globalSearch.trim().toLowerCase();
 
   const filtered = useMemo(() => {
@@ -126,13 +128,13 @@ export function VivaView({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {filtered.map((item) => {
           const law = LAW_BY_ID[item.lawId];
-          const isRevealed = revealedIds.includes(item.id);
-          const isBookmarked = bookmarkedIds.includes(item.id);
+          const isRevealed = revealedSet.has(item.id);
+          const isBookmarked = bookmarkedSet.has(item.id);
 
           return (
             <article
               key={item.id}
-              className="flex flex-col rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
+              className="cv-auto flex flex-col rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs text-[#596861] dark:text-[#98A8A0]">

@@ -1,5 +1,5 @@
 import { Bookmark, FileText, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ALL_DEFINITIONS, ALL_LAWS, LAW_BY_ID, toBnNum, type LawId, type LawMeta } from '../../data';
 
 interface DefinitionsViewProps {
@@ -20,7 +20,9 @@ export function DefinitionsView({
   onOpenPdf,
 }: DefinitionsViewProps) {
   const [localQuery, setLocalQuery] = useState('');
-  const effectiveQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
+  const rawQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const effectiveQuery = useDeferredValue(rawQuery);
 
   const filtered = useMemo(() => {
     return ALL_DEFINITIONS.filter((d) => {
@@ -91,12 +93,12 @@ export function DefinitionsView({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {filtered.map((def) => {
           const law = LAW_BY_ID[def.lawId];
-          const isBookmarked = bookmarkedIds.includes(def.id);
+          const isBookmarked = bookmarkedSet.has(def.id);
 
           return (
             <article
               key={def.id}
-              className="flex flex-col rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
+              className="cv-auto flex flex-col rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

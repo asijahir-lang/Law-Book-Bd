@@ -4,11 +4,26 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface Props {
   compact?: boolean;
+  guideOpen?: boolean;
+  onGuideOpenChange?: (open: boolean) => void;
 }
 
-export const PWAInstallButton: React.FC<Props> = ({ compact = false }) => {
+export const PWAInstallButton: React.FC<Props> = ({
+  compact = false,
+  guideOpen,
+  onGuideOpenChange,
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const [showGuide, setShowGuide] = useState(false);
+  const [localGuideOpen, setLocalGuideOpen] = useState(false);
+
+  const showGuide = guideOpen ?? localGuideOpen;
+  const setShowGuide = (open: boolean) => {
+    if (onGuideOpenChange) {
+      onGuideOpenChange(open);
+    } else {
+      setLocalGuideOpen(open);
+    }
+  };
 
   if (isInstalled) return null;
 

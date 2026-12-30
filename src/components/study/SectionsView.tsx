@@ -1,5 +1,5 @@
 import { AlertTriangle, Bookmark, Check, FileText, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_LAWS,
   ALL_SECTIONS,
@@ -35,8 +35,14 @@ export function SectionsView({
 }: SectionsViewProps) {
   const [localQuery, setLocalQuery] = useState('');
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(30);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const effectiveQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const readSet = useMemo(() => new Set(readSectionIds), [readSectionIds]);
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
+
+  const rawQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const effectiveQuery = useDeferredValue(rawQuery);
 
   const heading =
     mode === 'explanations'
@@ -52,11 +58,15 @@ export function SectionsView({
         ? 'বার কাউন্সিল প্রিলি, লিখিত ও ভাইভায় সবচেয়ে বেশি আসে এমন বাছাইকৃত গুরুত্বপূর্ণ ধারাসমূহ।'
         : 'মূল PDF-এর আইনি ভাষা এবং সহজ বাংলা ব্যাখ্যা স্পষ্টভাবে আলাদা করে সাজানো হয়েছে।';
 
+  useEffect(() => {
+    setVisibleCount(30);
+  }, [mode, selectedLawId, onlyUnread, effectiveQuery]);
+
   const filtered = useMemo(() => {
     const base = mode === 'important' ? IMPORTANT_SECTIONS : ALL_SECTIONS;
     return base.filter((sec) => {
       if (selectedLawId !== 'all' && sec.lawId !== selectedLawId) return false;
-      if (onlyUnread && readSectionIds.includes(sec.id)) return false;
+      if (onlyUnread && readSet.has(sec.id)) return false;
       if (!effectiveQuery) return true;
       return (
         sec.number.toLowerCase().includes(effectiveQuery) ||
@@ -67,7 +77,26 @@ export function SectionsView({
         LAW_BY_ID[sec.lawId].nameBn.toLowerCase().includes(effectiveQuery)
       );
     });
-  }, [mode, selectedLawId, onlyUnread, readSectionIds, effectiveQuery]);
+  }, [mode, selectedLawId, onlyUnread, readSet, effectiveQuery]);
+
+  const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+  const hasMore = visibleCount < filtered.length;
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => prev + 30);
+        }
+      },
+      { rootMargin: '600px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, filtered.length]);
 
   return (
     <div className="space-y-5">
@@ -145,15 +174,15 @@ export function SectionsView({
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((sec) => {
+          {visibleItems.map((sec) => {
             const law = LAW_BY_ID[sec.lawId];
-            const isRead = readSectionIds.includes(sec.id);
-            const isBookmarked = bookmarkedIds.includes(sec.id);
+            const isRead = readSet.has(sec.id);
+            const isBookmarked = bookmarkedSet.has(sec.id);
 
             return (
               <article
                 key={sec.id}
-                className="rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
+                className="cv-auto rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
@@ -277,6 +306,18 @@ export function SectionsView({
               </article>
             );
           })}
+
+          {hasMore && (
+            <div ref={sentinelRef} className="flex justify-center pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 30)}
+                className="min-h-[42px] rounded-xl border border-[#0B4F3A] bg-white px-5 text-xs font-semibold text-[#0B4F3A] transition-colors hover:bg-[#E9F3EE] dark:border-[#34A882] dark:bg-[#141F1B] dark:text-[#6EE0B8] dark:hover:bg-[#173027]"
+              >
+                আরও দেখুন ({toBnNum(filtered.length - visibleCount)} টি বাকি)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

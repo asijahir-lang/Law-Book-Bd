@@ -1,5 +1,5 @@
 import { Bookmark, CheckCircle2, FileText, RotateCcw, Search, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_LAWS,
   ALL_MCQS,
@@ -39,7 +39,16 @@ export function McqPracticeView({
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
   const [localQuery, setLocalQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unanswered' | 'wrong'>('all');
-  const effectiveQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const [visibleCount, setVisibleCount] = useState(25);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
+  const rawQuery = (localQuery || globalSearch).trim().toLowerCase();
+  const effectiveQuery = useDeferredValue(rawQuery);
+
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [selectedLawId, difficulty, statusFilter, effectiveQuery]);
 
   const filtered = useMemo(() => {
     return ALL_MCQS.filter((q) => {
@@ -58,9 +67,37 @@ export function McqPracticeView({
     });
   }, [selectedLawId, difficulty, statusFilter, attemptMap, effectiveQuery]);
 
-  const attemptedCount = Object.keys(attemptMap).length;
-  const correctCount = Object.values(attemptMap).filter((a) => a.correct).length;
-  const wrongCount = attemptedCount - correctCount;
+  const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+  const hasMore = visibleCount < filtered.length;
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => prev + 25);
+        }
+      },
+      { rootMargin: '600px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, filtered.length]);
+
+  const { attemptedCount, correctCount, wrongCount } = useMemo(() => {
+    const entries = Object.values(attemptMap);
+    let correct = 0;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].correct) correct++;
+    }
+    return {
+      attemptedCount: entries.length,
+      correctCount: correct,
+      wrongCount: entries.length - correct,
+    };
+  }, [attemptMap]);
 
   return (
     <div className="space-y-5">
@@ -180,15 +217,15 @@ export function McqPracticeView({
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((q, idx) => {
+          {visibleItems.map((q, idx) => {
             const law = LAW_BY_ID[q.lawId];
             const attempt = attemptMap[q.id];
-            const isBookmarked = bookmarkedIds.includes(q.id);
+            const isBookmarked = bookmarkedSet.has(q.id);
 
             return (
               <article
                 key={q.id}
-                className="rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
+                className="cv-auto rounded-2xl border border-[#E3E7E3] bg-white p-5 dark:border-[#23332D] dark:bg-[#141F1B]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-xs text-[#596861] dark:text-[#98A8A0]">
@@ -272,6 +309,18 @@ export function McqPracticeView({
               </article>
             );
           })}
+
+          {hasMore && (
+            <div ref={sentinelRef} className="flex justify-center pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 25)}
+                className="min-h-[42px] rounded-xl border border-[#0B4F3A] bg-white px-5 text-xs font-semibold text-[#0B4F3A] transition-colors hover:bg-[#E9F3EE] dark:border-[#34A882] dark:bg-[#141F1B] dark:text-[#6EE0B8] dark:hover:bg-[#173027]"
+              >
+                আরও প্রশ্ন দেখুন ({toBnNum(filtered.length - visibleCount)} টি বাকি)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

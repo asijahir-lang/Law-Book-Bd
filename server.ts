@@ -191,6 +191,15 @@ async function startServer() {
   app.get('/manifest.webmanifest', serveManifest);
 
   if (!IS_PROD) {
+    // Cleanly retire any stale dev-sw.js previously registered in user browsers
+    app.get('/dev-sw.js', (_req, res) => {
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.send(
+        `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>{e.waitUntil((async()=>{try{const keys=await caches.keys();await Promise.all(keys.map((k)=>caches.delete(k)));}catch{}try{await self.registration.unregister();}catch{}try{const clients=await self.clients.matchAll({type:'window'});for(const c of clients){c.navigate(c.url);}}catch{}})());});`,
+      );
+    });
+
     const vite = await createViteServer({
       plugins: [
         {
@@ -199,10 +208,15 @@ async function startServer() {
           enforce: 'post',
           transform(code, id) {
             if (id.includes('vite/dist/client/client.mjs')) {
-              return code.replace(
-                'transport.connect(createHMRHandler(handleMessage));',
-                '/* HMR WebSocket disabled in this environment */',
-              );
+              return code
+                .replace(
+                  'transport.connect(createHMRHandler(handleMessage));',
+                  '/* HMR WebSocket disabled in this environment */',
+                )
+                .replace(
+                  'else throw new SendBeforeConnectError("send was called before connect");',
+                  'else return;',
+                );
             }
             return null;
           },
