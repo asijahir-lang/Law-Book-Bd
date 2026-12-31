@@ -107,7 +107,7 @@ export function McqPracticeView({
             ৬. MCQ প্রস্তুতি ({toBnNum(ALL_MCQS.length)}টি প্রশ্ন)
           </h1>
           <p className="text-sm text-[#596861] dark:text-[#98A8A0]">
-            প্রতিটি প্রশ্নে ৪টি অপশন, সঠিক উত্তরের ব্যাখ্যা এবং মূল PDF পৃষ্ঠা নম্বর যুক্ত আছে।
+            প্রতিটি প্রশ্নে ৪টি অপশন, সঠিক উত্তরের ব্যাখ্যা এবং সংশ্লিষ্ট ধারা বা তফসিলের রেফারেন্স যুক্ত আছে।
           </p>
         </div>
 
@@ -232,17 +232,22 @@ export function McqPracticeView({
                     <span className="font-mono-num font-semibold text-[#0B4F3A] dark:text-[#34A882]">
                       প্রশ্ন {toBnNum(idx + 1)}
                     </span>
-                    <span> · {law.shortName} · {q.sectionRef} · {DIFFICULTY_LABELS[q.difficulty]} · PDF পৃ. {toBnNum(q.pdfPage)}</span>
+                    <span>
+                      {' '}· {law.shortName} · {q.sectionRef} · {DIFFICULTY_LABELS[q.difficulty]}
+                      {q.pdfPage > 0 ? ` · PDF পৃ. ${toBnNum(q.pdfPage)}` : ' · তফসিল/সংযুক্ত'}
+                    </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onOpenPdf(law, q.pdfPage)}
-                      aria-label="PDF পৃষ্ঠা"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4DCD7] text-[#596861] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:text-[#98A8A0]"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                    </button>
+                    {q.pdfPage > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPdf(law, q.pdfPage)}
+                        aria-label="PDF পৃষ্ঠা"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4DCD7] text-[#596861] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:text-[#98A8A0]"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onToggleBookmark(q.id)}

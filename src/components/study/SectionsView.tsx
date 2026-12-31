@@ -193,7 +193,9 @@ export function SectionsView({
                       <span>·</span>
                       <span>{sec.chapter}</span>
                       <span>·</span>
-                      <span className="font-mono-num">PDF পৃষ্ঠা {toBnNum(sec.pdfPage)}</span>
+                      <span className="font-mono-num">
+                        {sec.pdfPage > 0 ? `PDF পৃষ্ঠা ${toBnNum(sec.pdfPage)}` : 'তফসিল ১ · সংযুক্ত'}
+                      </span>
                       {sec.isImportant && (
                         <>
                           <span>·</span>
@@ -210,15 +212,17 @@ export function SectionsView({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenPdf(law, sec.pdfPage)}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D4DCD7] px-2.5 text-xs font-medium text-[#18221E] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:text-[#EDF2EF] dark:hover:bg-[#1D2C26]"
-                      title="মূল PDF পৃষ্ঠা দেখুন"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">পৃষ্ঠা {toBnNum(sec.pdfPage)}</span>
-                    </button>
+                    {sec.pdfPage > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPdf(law, sec.pdfPage)}
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D4DCD7] px-2.5 text-xs font-medium text-[#18221E] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:text-[#EDF2EF] dark:hover:bg-[#1D2C26]"
+                        title="মূল PDF পৃষ্ঠা দেখুন"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">পৃষ্ঠা {toBnNum(sec.pdfPage)}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onToggleBookmark(sec.id)}

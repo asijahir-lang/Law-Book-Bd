@@ -21,6 +21,58 @@ interface ModelTestViewProps {
 
 const OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ'];
 
+const QUESTION_COUNT_OPTIONS = [10, 15, 20, 40, 60, 100, 200, 300];
+const DURATION_OPTIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180];
+
+type PresetKey = 'easy100' | 'medium100' | 'hard100' | 'full300';
+
+const MODEL_PRESETS: Array<{
+  key: PresetKey;
+  label: string;
+  subtitle: string;
+  lawFilter: LawId | 'all';
+  difficultyFilter: Difficulty | 'all';
+  questionCount: number;
+  durationMinutes: number;
+}> = [
+  {
+    key: 'easy100',
+    label: 'সহজ ১০০',
+    subtitle: 'সকল আইন · ১০০টি সহজ প্রশ্ন',
+    lawFilter: 'all',
+    difficultyFilter: 'easy',
+    questionCount: 100,
+    durationMinutes: 60,
+  },
+  {
+    key: 'medium100',
+    label: 'মধ্যম ১০০',
+    subtitle: 'সকল আইন · ১০০টি মধ্যম প্রশ্ন',
+    lawFilter: 'all',
+    difficultyFilter: 'medium',
+    questionCount: 100,
+    durationMinutes: 60,
+  },
+  {
+    key: 'hard100',
+    label: 'জটিল ১০০',
+    subtitle: 'সকল আইন · ১০০টি কঠিন প্রশ্ন',
+    lawFilter: 'all',
+    difficultyFilter: 'hard',
+    questionCount: 100,
+    durationMinutes: 60,
+  },
+  {
+    key: 'full300',
+    label: 'পূর্ণাঙ্গ ৩০০',
+    subtitle: 'সহজ ১০০ + মধ্যম ১০০ + জটিল ১০০',
+    lawFilter: 'all',
+    difficultyFilter: 'all',
+    questionCount: 300,
+    durationMinutes: 180,
+  },
+];
+
 function shuffleArray<T>(items: T[]): T[] {
   const arr = [...items];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -28,6 +80,19 @@ function shuffleArray<T>(items: T[]): T[] {
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
+}
+
+function pickBalanced300(pool: McqItem[]): McqItem[] {
+  const easy = shuffleArray(pool.filter((q) => q.difficulty === 'easy')).slice(0, 100);
+  const medium = shuffleArray(pool.filter((q) => q.difficulty === 'medium')).slice(0, 100);
+  const hard = shuffleArray(pool.filter((q) => q.difficulty === 'hard')).slice(0, 100);
+  const chosen = [...easy, ...medium, ...hard];
+  if (chosen.length < 300) {
+    const chosenIds = new Set(chosen.map((q) => q.id));
+    const rest = shuffleArray(pool.filter((q) => !chosenIds.has(q.id)));
+    chosen.push(...rest.slice(0, 300 - chosen.length));
+  }
+  return shuffleArray(chosen);
 }
 
 export function ModelTestView({
@@ -40,6 +105,7 @@ export function ModelTestView({
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(20);
   const [negativeMarking, setNegativeMarking] = useState(true);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped' | 'correct'>('all');
 
   const [activeQuestions, setActiveQuestions] = useState<McqItem[] | null>(null);
   const [answers, setAnswers] = useState<number[]>([]);
@@ -58,12 +124,71 @@ export function ModelTestView({
     });
   }, [lawFilter, difficultyFilter]);
 
+  const difficultyCounts = useMemo(() => {
+    let easy = 0;
+    let medium = 0;
+    let hard = 0;
+    for (let i = 0; i < availablePool.length; i++) {
+      const d = availablePool[i].difficulty;
+      if (d === 'easy') easy++;
+      else if (d === 'medium') medium++;
+      else hard++;
+    }
+    return { easy, medium, hard };
+  }, [availablePool]);
+
+  const isBalanced300 =
+    lawFilter === 'all' &&
+    difficultyFilter === 'all' &&
+    questionCount === 300 &&
+    difficultyCounts.easy >= 100 &&
+    difficultyCounts.medium >= 100 &&
+    difficultyCounts.hard >= 100;
+
+  const activePresetKey: PresetKey | null = useMemo(() => {
+    const matched = MODEL_PRESETS.find(
+      (p) =>
+        p.lawFilter === lawFilter &&
+        p.difficultyFilter === difficultyFilter &&
+        p.questionCount === questionCount
+    );
+    return matched ? matched.key : null;
+  }, [lawFilter, difficultyFilter, questionCount]);
+
+  const applyPreset = (preset: (typeof MODEL_PRESETS)[number]) => {
+    setLawFilter(preset.lawFilter);
+    setDifficultyFilter(preset.difficultyFilter);
+    setQuestionCount(preset.questionCount);
+    setDurationMinutes(preset.durationMinutes);
+  };
+
+  const handleLawChange = (nextLaw: LawId | 'all') => {
+    setLawFilter(nextLaw);
+    if (nextLaw !== 'all' && questionCount > 200) {
+      setQuestionCount(100);
+      if (durationMinutes > 60) setDurationMinutes(60);
+    }
+  };
+
+  const handleDifficultyChange = (nextDiff: Difficulty | 'all') => {
+    setDifficultyFilter(nextDiff);
+    if (nextDiff !== 'all' && questionCount > 200) {
+      setQuestionCount(100);
+      if (durationMinutes > 60) setDurationMinutes(60);
+    }
+  };
+
   const finishExam = useCallback(
     (questions: McqItem[], ansArr: number[], remSec: number, durSec: number) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
-      const lawName = lawFilter === 'all' ? 'সকল আইন (পূর্ণাঙ্গ)' : LAW_BY_ID[lawFilter].shortName;
-      const diffName = difficultyFilter === 'all' ? 'সকল স্তর' : DIFFICULTY_LABELS[difficultyFilter];
+      const lawName = lawFilter === 'all' ? 'সকল আইন' : LAW_BY_ID[lawFilter].shortName;
+      const diffName =
+        lawFilter === 'all' && difficultyFilter === 'all' && questions.length === 300
+          ? 'পূর্ণাঙ্গ ৩০০ (সহজ ১০০ + মধ্যম ১০০ + জটিল ১০০)'
+          : difficultyFilter === 'all'
+            ? 'সকল স্তর'
+            : DIFFICULTY_LABELS[difficultyFilter];
       const testRes = buildTestResult({
         title: `${lawName} · ${diffName}`,
         lawFilter,
@@ -75,6 +200,7 @@ export function ModelTestView({
         elapsedSeconds: Math.max(1, durSec - remSec),
         durationSeconds: durSec,
       });
+      setReviewFilter('all');
       setResult(testRes);
       onCompleteTest(testRes);
     },
@@ -114,7 +240,9 @@ export function ModelTestView({
   const startExam = () => {
     if (availablePool.length === 0) return;
     submittedRef.current = false;
-    const picked = shuffleArray(availablePool).slice(0, Math.min(questionCount, availablePool.length));
+    const picked = isBalanced300
+      ? pickBalanced300(availablePool)
+      : shuffleArray(availablePool).slice(0, Math.min(questionCount, availablePool.length));
     const durSec = durationMinutes * 60;
     setActiveQuestions(picked);
     setAnswers(new Array(picked.length).fill(-1));
@@ -122,18 +250,49 @@ export function ModelTestView({
     setTotalDurationSeconds(durSec);
     setRemainingSeconds(durSec);
     setResult(null);
+    setReviewFilter('all');
     onTestOpenChange?.(true);
   };
 
   const resetToSetup = () => {
     setActiveQuestions(null);
     setResult(null);
+    setReviewFilter('all');
     submittedRef.current = false;
     onTestOpenChange?.(false);
   };
 
   // --- Result View ---
   if (result && activeQuestions) {
+    const diffBreakdown: Record<Difficulty, { total: number; correct: number }> = {
+      easy: { total: 0, correct: 0 },
+      medium: { total: 0, correct: 0 },
+      hard: { total: 0, correct: 0 },
+    };
+    activeQuestions.forEach((q, idx) => {
+      diffBreakdown[q.difficulty].total++;
+      if (result.answers[idx] === q.correctIndex) {
+        diffBreakdown[q.difficulty].correct++;
+      }
+    });
+    const presentDiffs = (['easy', 'medium', 'hard'] as Difficulty[]).filter(
+      (d) => diffBreakdown[d].total > 0
+    );
+
+    const reviewEntries = activeQuestions
+      .map((q, idx) => {
+        const userAns = result.answers[idx];
+        const isCorrect = userAns === q.correctIndex;
+        const isSkipped = userAns < 0;
+        return { q, idx, userAns, isCorrect, isSkipped };
+      })
+      .filter((entry) => {
+        if (reviewFilter === 'wrong') return !entry.isSkipped && !entry.isCorrect;
+        if (reviewFilter === 'skipped') return entry.isSkipped;
+        if (reviewFilter === 'correct') return entry.isCorrect;
+        return true;
+      });
+
     return (
       <div className="space-y-5">
         <div className="rounded-2xl border border-[#E3E7E3] bg-white p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
@@ -180,6 +339,24 @@ export function ModelTestView({
             </div>
           </div>
 
+          {presentDiffs.length > 1 && (
+            <div className="mt-3 grid grid-cols-3 gap-2.5 text-center">
+              {presentDiffs.map((d) => (
+                <div
+                  key={d}
+                  className="rounded-xl border border-[#E3E7E3] bg-[#FBFCFA] px-2.5 py-2 dark:border-[#23332D] dark:bg-[#0E1613]"
+                >
+                  <div className="text-[11px] text-[#596861] dark:text-[#98A8A0]">
+                    {d === 'hard' ? 'জটিল' : DIFFICULTY_LABELS[d]}
+                  </div>
+                  <div className="font-mono-num text-sm font-bold text-[#18221E] dark:text-[#EDF2EF]">
+                    {toBnNum(diffBreakdown[d].correct)} / {toBnNum(diffBreakdown[d].total)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={resetToSetup}
@@ -191,23 +368,53 @@ export function ModelTestView({
         </div>
 
         <div className="space-y-3">
-          <h2 className="text-base font-semibold text-[#18221E] dark:text-[#EDF2EF]">উত্তর বিশ্লেষণ</h2>
-          {activeQuestions.map((q, idx) => {
-            const userAns = result.answers[idx];
-            const isCorrect = userAns === q.correctIndex;
-            const isSkipped = userAns < 0;
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#18221E] dark:text-[#EDF2EF]">
+              উত্তর বিশ্লেষণ ({toBnNum(reviewEntries.length)})
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'সব' },
+                  { id: 'wrong', label: 'ভুল' },
+                  { id: 'skipped', label: 'অনুত্তরিত' },
+                  { id: 'correct', label: 'সঠিক' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.id)}
+                  className={`min-h-[34px] rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                    reviewFilter === tab.id
+                      ? 'border-[#0B4F3A] bg-[#0B4F3A] text-white dark:border-[#34A882] dark:bg-[#1E7E5F]'
+                      : 'border-[#E3E7E3] bg-white text-[#596861] dark:border-[#23332D] dark:bg-[#141F1B] dark:text-[#98A8A0]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            return (
+          {reviewEntries.length === 0 ? (
+            <div className="rounded-2xl border border-[#E3E7E3] bg-white p-6 text-center text-xs text-[#596861] dark:border-[#23332D] dark:bg-[#141F1B] dark:text-[#98A8A0]">
+              এই তালিকায় কোনো প্রশ্ন নেই।
+            </div>
+          ) : (
+            reviewEntries.map(({ q, idx, userAns, isCorrect, isSkipped }) => (
               <div
                 key={q.id}
-                className="rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
+                className="cv-auto rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]"
               >
                 <div className="flex items-start justify-between gap-2 text-xs text-[#596861] dark:text-[#98A8A0]">
                   <span>
-                    প্রশ্ন {toBnNum(idx + 1)} · {LAW_BY_ID[q.lawId].shortName} · {q.sectionRef} · পৃ. {toBnNum(q.pdfPage)}
+                    প্রশ্ন {toBnNum(idx + 1)} · {LAW_BY_ID[q.lawId].shortName} · {q.sectionRef} ·{' '}
+                    {q.difficulty === 'hard' ? 'জটিল' : DIFFICULTY_LABELS[q.difficulty]}
+                    {q.pdfPage > 0 ? ` · পৃ. ${toBnNum(q.pdfPage)}` : ' · তফসিল/সংযুক্ত'}
                   </span>
                   <span
-                    className={`font-semibold ${
+                    className={`shrink-0 font-semibold ${
                       isSkipped
                         ? 'text-[#596861] dark:text-[#98A8A0]'
                         : isCorrect
@@ -224,17 +431,17 @@ export function ModelTestView({
                 <div className="mt-2 space-y-1 text-xs">
                   {!isSkipped && !isCorrect && (
                     <p className="flex items-center gap-1.5 text-[#B42318] dark:text-[#F97066]">
-                      <XCircle className="h-3.5 w-3.5" /> আপনার উত্তর: ({OPTION_LABELS[userAns]}) {q.options[userAns]}
+                      <XCircle className="h-3.5 w-3.5 shrink-0" /> আপনার উত্তর: ({OPTION_LABELS[userAns]}) {q.options[userAns]}
                     </p>
                   )}
                   <p className="flex items-center gap-1.5 text-[#0B4F3A] dark:text-[#34A882]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> সঠিক উত্তর: ({OPTION_LABELS[q.correctIndex]}) {q.options[q.correctIndex]}
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> সঠিক উত্তর: ({OPTION_LABELS[q.correctIndex]}) {q.options[q.correctIndex]}
                   </p>
                   <p className="pt-1 text-[#425049] dark:text-[#B4C2BB]">{q.explanation}</p>
                 </div>
               </div>
-            );
-          })}
+            ))
+          )}
         </div>
       </div>
     );
@@ -278,7 +485,8 @@ export function ModelTestView({
 
         <article className="rounded-2xl border border-[#E3E7E3] bg-white p-5 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
           <div className="text-xs text-[#596861] dark:text-[#98A8A0]">
-            {LAW_BY_ID[q.lawId].shortName} · {q.sectionRef} · {DIFFICULTY_LABELS[q.difficulty]}
+            {LAW_BY_ID[q.lawId].shortName} · {q.sectionRef} ·{' '}
+            {q.difficulty === 'hard' ? 'জটিল' : DIFFICULTY_LABELS[q.difficulty]}
           </div>
           <h2 className="mt-2 font-serif-bn text-lg font-bold leading-snug text-[#18221E] dark:text-[#EDF2EF]">
             {q.question}
@@ -334,8 +542,17 @@ export function ModelTestView({
 
         {/* Question Palette */}
         <div className="rounded-2xl border border-[#E3E7E3] bg-white p-4 dark:border-[#23332D] dark:bg-[#141F1B]">
-          <div className="mb-2 text-xs font-medium text-[#596861] dark:text-[#98A8A0]">প্রশ্ন তালিকা</div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="mb-2 flex items-center justify-between text-xs font-medium text-[#596861] dark:text-[#98A8A0]">
+            <span>প্রশ্ন তালিকা ({toBnNum(activeQuestions.length)}টি)</span>
+            <span className="font-mono-num">
+              বাকি: {toBnNum(activeQuestions.length - answeredCount)}টি
+            </span>
+          </div>
+          <div
+            className={`flex flex-wrap gap-1.5 ${
+              activeQuestions.length > 60 ? 'max-h-48 overflow-y-auto pr-1' : ''
+            }`}
+          >
             {activeQuestions.map((_, i) => {
               const isCurrent = i === currentIndex;
               const isAns = answers[i] >= 0;
@@ -363,6 +580,12 @@ export function ModelTestView({
   }
 
   // --- Setup View ---
+  const visibleCountOptions = QUESTION_COUNT_OPTIONS.filter((num) => {
+    if (num === 300) return lawFilter === 'all' && difficultyFilter === 'all';
+    if (num === 200) return availablePool.length >= 200;
+    return true;
+  });
+
   return (
     <div className="space-y-5">
       <div className="space-y-1">
@@ -370,8 +593,38 @@ export function ModelTestView({
           ৯. মডেল টেস্ট (সময়বদ্ধ পরীক্ষা)
         </h1>
         <p className="text-sm text-[#596861] dark:text-[#98A8A0]">
-          বার কাউন্সিল প্রিলির আদলে সময় ধরে পরীক্ষা দিন, নেগেটিভ মার্কিংসহ স্বয়ংক্রিয় স্কোর ও ব্যাখ্যা পান।
+          সহজ ১০০, মধ্যম ১০০, জটিল ১০০ অথবা পূর্ণাঙ্গ ৩০০ প্রশ্নের (১০০+১০০+১০০) সময়বদ্ধ মডেল টেস্ট দিন।
         </p>
+      </div>
+
+      {/* Quick Presets */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {MODEL_PRESETS.map((preset) => {
+          const active = activePresetKey === preset.key;
+          return (
+            <button
+              key={preset.key}
+              type="button"
+              onClick={() => applyPreset(preset)}
+              className={`rounded-2xl border p-3 text-left transition-colors ${
+                active
+                  ? 'border-[#0B4F3A] bg-[#E8F4EE] dark:border-[#34A882] dark:bg-[#132C23]'
+                  : 'border-[#E3E7E3] bg-white hover:border-[#0B4F3A] dark:border-[#23332D] dark:bg-[#141F1B] dark:hover:border-[#34A882]'
+              }`}
+            >
+              <div
+                className={`font-serif-bn text-base font-bold ${
+                  active ? 'text-[#0B4F3A] dark:text-[#6EE0B8]' : 'text-[#18221E] dark:text-[#EDF2EF]'
+                }`}
+              >
+                {preset.label}
+              </div>
+              <div className="mt-0.5 text-[11px] leading-snug text-[#596861] dark:text-[#98A8A0]">
+                {preset.subtitle}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       <div className="rounded-2xl border border-[#E3E7E3] bg-white p-5 sm:p-6 dark:border-[#23332D] dark:bg-[#141F1B]">
@@ -380,10 +633,10 @@ export function ModelTestView({
             <label className="text-xs font-semibold text-[#18221E] dark:text-[#EDF2EF]">আইন নির্বাচন</label>
             <select
               value={lawFilter}
-              onChange={(e) => setLawFilter(e.target.value as LawId | 'all')}
+              onChange={(e) => handleLawChange(e.target.value as LawId | 'all')}
               className="min-h-[44px] w-full rounded-xl border border-[#D4DCD7] bg-[#F8F9F6] px-3 text-sm text-[#18221E] dark:border-[#2E4039] dark:bg-[#0D1412] dark:text-[#EDF2EF]"
             >
-              <option value="all">সকল আইন (পূর্ণাঙ্গ মডেল টেস্ট)</option>
+              <option value="all">সকল আইন (পূর্ণাঙ্গ মডেল টেস্ট · {toBnNum(ALL_MCQS.length)} প্রশ্ন)</option>
               {ALL_LAWS.map((law) => (
                 <option key={law.id} value={law.id}>
                   {law.nameBn}
@@ -396,13 +649,13 @@ export function ModelTestView({
             <label className="text-xs font-semibold text-[#18221E] dark:text-[#EDF2EF]">কঠিন্য স্তর</label>
             <select
               value={difficultyFilter}
-              onChange={(e) => setDifficultyFilter(e.target.value as Difficulty | 'all')}
+              onChange={(e) => handleDifficultyChange(e.target.value as Difficulty | 'all')}
               className="min-h-[44px] w-full rounded-xl border border-[#D4DCD7] bg-[#F8F9F6] px-3 text-sm text-[#18221E] dark:border-[#2E4039] dark:bg-[#0D1412] dark:text-[#EDF2EF]"
             >
               <option value="all">সকল স্তর (মিশ্র)</option>
               <option value="easy">সহজ</option>
               <option value="medium">মধ্যম</option>
-              <option value="hard">কঠিন</option>
+              <option value="hard">জটিল (কঠিন)</option>
             </select>
           </div>
 
@@ -412,12 +665,22 @@ export function ModelTestView({
             </label>
             <select
               value={questionCount}
-              onChange={(e) => setQuestionCount(Number(e.target.value))}
+              onChange={(e) => {
+                const nextCount = Number(e.target.value);
+                setQuestionCount(nextCount);
+                if (nextCount === 300 && durationMinutes < 120) {
+                  setDurationMinutes(180);
+                } else if (nextCount === 100 && durationMinutes < 45) {
+                  setDurationMinutes(60);
+                }
+              }}
               className="min-h-[44px] w-full rounded-xl border border-[#D4DCD7] bg-[#F8F9F6] px-3 text-sm text-[#18221E] dark:border-[#2E4039] dark:bg-[#0D1412] dark:text-[#EDF2EF]"
             >
-              {[10, 15, 20, 40, 60, 100].map((num) => (
+              {visibleCountOptions.map((num) => (
                 <option key={num} value={num}>
-                  {toBnNum(num)}টি প্রশ্ন
+                  {num === 300
+                    ? `${toBnNum(num)}টি প্রশ্ন (সহজ ১০০ + মধ্যম ১০০ + জটিল ১০০)`
+                    : `${toBnNum(num)}টি প্রশ্ন`}
                 </option>
               ))}
             </select>
@@ -430,7 +693,7 @@ export function ModelTestView({
               onChange={(e) => setDurationMinutes(Number(e.target.value))}
               className="min-h-[44px] w-full rounded-xl border border-[#D4DCD7] bg-[#F8F9F6] px-3 text-sm text-[#18221E] dark:border-[#2E4039] dark:bg-[#0D1412] dark:text-[#EDF2EF]"
             >
-              {[10, 15, 20, 30, 45, 60].map((min) => (
+              {DURATION_OPTIONS.map((min) => (
                 <option key={min} value={min}>
                   {toBnNum(min)} মিনিট
                 </option>
@@ -439,7 +702,21 @@ export function ModelTestView({
           </div>
         </div>
 
-        <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-[#18221E] dark:text-[#EDF2EF]">
+        <p className="mt-4 rounded-xl border border-[#E3E7E3] bg-[#F8F9F6] px-3.5 py-2.5 text-xs text-[#425049] dark:border-[#23332D] dark:bg-[#0E1613] dark:text-[#B4C2BB]">
+          {isBalanced300 ? (
+            <>
+              <strong className="text-[#0B4F3A] dark:text-[#6EE0B8]">পূর্ণাঙ্গ ৩০০ মডেল টেস্ট:</strong>{' '}
+              সকল আইন থেকে ঠিক ১০০টি সহজ, ১০০টি মধ্যম ও ১০০টি জটিল প্রশ্ন নিয়ে মোট ৩০০টি প্রশ্ন সাজানো হবে।
+            </>
+          ) : (
+            <>
+              উপলব্ধ প্রশ্ন বিভাজন — সহজ: {toBnNum(difficultyCounts.easy)} · মধ্যম:{' '}
+              {toBnNum(difficultyCounts.medium)} · জটিল: {toBnNum(difficultyCounts.hard)}
+            </>
+          )}
+        </p>
+
+        <label className="mt-3 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-[#18221E] dark:text-[#EDF2EF]">
           <input
             type="checkbox"
             checked={negativeMarking}

@@ -4,14 +4,15 @@ import { CPC_DEFINITIONS, CPC_META, CPC_SECTIONS } from './cpc';
 import { CRPC_DEFINITIONS, CRPC_META, CRPC_SECTIONS } from './crpc';
 import { EVIDENCE_DEFINITIONS, EVIDENCE_META, EVIDENCE_SECTIONS } from './evidence';
 import { LIMITATION_DEFINITIONS, LIMITATION_META, LIMITATION_SECTIONS } from './limitation';
-import { ALL_MCQS } from './mcqs';
+import { buildExpandedMcqBank } from './mcqGenerator';
+import { ALL_MCQS as BASE_MCQS } from './mcqs';
 import { PENAL_CODE_DEFINITIONS, PENAL_CODE_META, PENAL_CODE_SECTIONS } from './penalCode';
 import { SRA_DEFINITIONS, SRA_META, SRA_SECTIONS } from './sra';
-import type { LawDefinition, LawId, LawMeta, LawSectionEntry } from './types';
+import type { LawDefinition, LawId, LawMeta, LawSectionEntry, McqItem } from './types';
 import { ALL_VIVA, ALL_WRITTEN } from './writtenAndViva';
 
 export * from './types';
-export { ALL_MCQS, ALL_VIVA, ALL_WRITTEN };
+export { ALL_VIVA, ALL_WRITTEN };
 
 export const ALL_LAWS: LawMeta[] = [
   CPC_META,
@@ -45,6 +46,13 @@ export const ALL_DEFINITIONS: LawDefinition[] = [
   ...CONSTITUTION_DEFINITIONS,
   ...BAR_COUNCIL_DEFINITIONS,
 ];
+
+export const ALL_MCQS: McqItem[] = buildExpandedMcqBank(
+  ALL_LAWS,
+  ALL_SECTIONS,
+  ALL_DEFINITIONS,
+  BASE_MCQS
+);
 
 export const LAW_BY_ID: Record<LawId, LawMeta> = ALL_LAWS.reduce(
   (acc, law) => {

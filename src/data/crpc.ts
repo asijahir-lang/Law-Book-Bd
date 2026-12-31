@@ -1,4 +1,5 @@
 import type { LawDefinition, LawMeta, LawSectionEntry } from './types';
+import { CRPC_EXTRA_SECTIONS } from './crpcExtra';
 
 export const CRPC_META: LawMeta = {
   id: 'crpc',
@@ -101,7 +102,7 @@ const CH36 = 'অধ্যায় ৩৬–৩৯: কমিশন, বন্�
 const CH40 = 'অধ্যায় ৪০–৪২: অনিয়ম, হলফনামা ও বিবিধ (ধারা ৫২৯–৫৫৫)';
 const CH43 = 'অধ্যায় ৪৩–৪৬: সহজাত ক্ষমতা ও সম্পূরক বিধান (ধারা ৫৫৬–৫৬৫)';
 
-export const CRPC_SECTIONS: LawSectionEntry[] = [
+const CRPC_BASE_SECTIONS: LawSectionEntry[] = [
   // Page 1 — Ch 1
   s('1', CH1, 'ধারা ১', 'সংক্ষিপ্ত শিরোনাম ও প্রবর্তন', 'এই আইন "ফৌজদারি কার্যবিধি, ১৮৯৮" নামে অভিহিত হবে। এটি ১৮৯৮ সালের ১লা জানুয়ারি থেকে সমগ্র বাংলাদেশে কার্যকর।', 'ফৌজদারি কার্যবিধি ১৮৯৮ সালের ৫ নং আইন; সমগ্র বাংলাদেশে প্রযোজ্য।', 1, { isImportant: true }),
   s('2', CH1, 'ধারা ২', '[বাতিল]', '১৮৯৮ সালের প্রারম্ভিক বাতিল বিধান। (রহিতকৃত)', 'এই ধারাটি বর্তমানে রহিত।', 1),
@@ -599,3 +600,34 @@ export const CRPC_SECTIONS: LawSectionEntry[] = [
   s('562_564', CH43, 'ধারা ৫৬২–৫৬৪', '[বাতিল]', 'প্রবেশন বন্ড সংক্রান্ত বাতিল বিধান (বর্তমানে ১৯৬০ সালের প্রবেশন অধ্যাদেশ প্রযোজ্য)।', 'বর্তমানে প্রবেশন অধ্যাদেশ ১৯৬০ প্রযোজ্য।', 12),
   s('565', CH43, 'ধারা ৫৬৫', 'পূর্বে দণ্ডিত অপরাধীর ঠিকানা নির্দেশনার আদেশ', 'পূর্বে দণ্ডিত অপরাধী জেল থেকে খালাস পাওয়ার পর তাঁর ঠিকানা পুলিশকে জানাতে বাধ্য থাকবে।', 'মুক্তির পর ঠিকানা জানানোর বাধ্যবাধকতা।', 12),
 ];
+
+function crpcSecKey(numStr: string): [number, number] {
+  const en = numStr.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  const m = en.match(/ধারা\s*(\d+)([ক-হ]?)/);
+  return m ? [Number(m[1]), m[2] ? m[2].charCodeAt(0) : 0] : [9999, 0];
+}
+
+function buildAllCrpcSections(): LawSectionEntry[] {
+  const presentNums = new Set<number>();
+  for (const item of CRPC_BASE_SECTIONS) {
+    const en = item.number.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+    const range = en.match(/ধারা\s*(\d+)\s*[–-]\s*(\d+)/);
+    if (range) {
+      for (let i = Number(range[1]); i <= Number(range[2]); i++) presentNums.add(i);
+    } else {
+      const m = en.match(/ধারা\s*(\d+)/);
+      if (m && !en.includes('ক') && !en.includes('খ') && !en.includes('গ')) presentNums.add(Number(m[1]));
+    }
+  }
+  const extra = CRPC_EXTRA_SECTIONS.filter((item) => {
+    const [n] = crpcSecKey(item.number);
+    return !presentNums.has(n);
+  });
+  return [...CRPC_BASE_SECTIONS, ...extra].sort((a, b) => {
+    const ka = crpcSecKey(a.number);
+    const kb = crpcSecKey(b.number);
+    return ka[0] - kb[0] || ka[1] - kb[1];
+  });
+}
+
+export const CRPC_SECTIONS: LawSectionEntry[] = buildAllCrpcSections();

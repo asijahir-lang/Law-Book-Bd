@@ -148,6 +148,16 @@ export const EVIDENCE_SECTIONS: LawSectionEntry[] = [
     isImportant: true,
   },
   {
+    id: 'ev_s2',
+    lawId: 'evidence',
+    chapter: '১ম খণ্ড: কী প্রমাণ করতে হবে (ধারা ১–৫৫)',
+    number: 'ধারা ২',
+    title: 'বিলুপ্ত বিধান (Repeal)',
+    originalProvision: '১৯৩৮ সালের বাতিলকারী আইন (Repealing Act, 1938) দ্বারা ধারা ২ বিলুপ্ত করা হয়েছে।',
+    simpleExplanation: 'পূর্বে এটি পূর্ববর্তী আইন বাতিলের বিধান ছিল; বর্তমানে এটি বিলুপ্ত।',
+    pdfPage: 0,
+  },
+  {
     id: 'ev_s3',
     lawId: 'evidence',
     chapter: '১ম খণ্ড: কী প্রমাণ করতে হবে (ধারা ১–৫৫)',

@@ -1,4 +1,18 @@
 import type { LawDefinition, LawMeta, LawSectionEntry } from './types';
+import {
+  CPC_RULES_PART_1,
+  CH_R_1_5,
+  CH_R_6_10,
+  CH_R_11_15,
+  CH_R_16_20,
+  CH_R_21,
+  CH_R_22_30,
+  CH_R_31_40,
+  CH_R_41_51,
+} from './cpcRulesPart1';
+import { CPC_RULES_PART_2 } from './cpcRulesPart2';
+import { CPC_RULES_PART_3 } from './cpcRulesPart3';
+import { CPC_EXTRA_SECTIONS, C_SEC_FULL } from './cpcExtraSections';
 
 export const CPC_META: LawMeta = {
   id: 'cpc',
@@ -9,7 +23,7 @@ export const CPC_META: LawMeta = {
   category: 'পদ্ধতিগত আইন',
   pdfPath: '/assets/aistudio/CPC_6ae6c5d6.pdf',
   pageCount: 7,
-  totalSectionsLabel: '১৫৮টি ধারা, ৫১টি আদেশ ও ৫০টি গুরুত্বপূর্ণ বিধি',
+  totalSectionsLabel: '১৫৮টি ধারা, ৫১টি আদেশ ও ৬০৪টি বিধি',
   summary:
     'দেওয়ানী কার্যবিধি একটি পদ্ধতিগত আইন (Procedural Law)। স্বত্বের মামলাকে দেওয়ানী মামলা বলে, যা আরজি (Plaint) দাখিলের মাধ্যমে শুরু হয়।',
   structureNotes: [
@@ -19,6 +33,7 @@ export const CPC_META: LawMeta = {
     'সর্বাধিক বিধির আদেশ: আদেশ ২১ (ডিক্রি জারি — ১০৩টি বিধি), আদেশ ৫ (সমন জারি — ৩১টি বিধি)।',
     'গুরুত্বপূর্ণ জরিমানা/খরচ: মিথ্যা দাবি (ধারা ৩৫ক — ২০,০০০ টাকা), বিলম্বে জবাব (ধারা ৩৫খ — ২,০০০/৩,০০০ টাকা), সাধারণ সুদ (ধারা ৩৪ — ৬%)।',
     'গুরুত্বপূর্ণ তামাদি: একতরফা ডিক্রি রদ (আদেশ ৯ বিধি ১৩ — ৩০ দিন), চূড়ান্ত শুনানির তারিখ (আদেশ ১৪ বিধি ৮ — ১২০ দিন)।',
+    'সকল বিধি সংযুক্ত: মূল PDF-এর ৫০টি বিধির পাশাপাশি প্রথম তফসিলের আদেশ ১–৫১ এর সকল বিধি মূল আইন অনুযায়ী যুক্ত করা হয়েছে।',
   ],
   memoryTips: [
     'মামলা দায়ের থেকে রায়: আরজি (ধারা ২৬ / আদেশ ৭) → সমন (ধারা ২৭ / আদেশ ৫) → লিখিত জবাব (আদেশ ৮) → বিচার্য বিষয় গঠন (আদেশ ১৪) → শুনানি (আদেশ ১৮) → রায় ও ডিক্রি (আদেশ ২০)।',
@@ -51,7 +66,7 @@ const C_SEC = 'মূল ধারাসমূহ (ধারা ৩–১৫৩)
 const C_ORD = 'আদেশসমূহ (আদেশ ১–৫১)';
 const C_RULE = 'গুরুত্বপূর্ণ বিধিসমূহ (Rules)';
 
-export const CPC_SECTIONS: LawSectionEntry[] = [
+const CPC_BASE_SECTIONS: LawSectionEntry[] = [
   // ==================== মূল ধারাসমূহ (প্রতিটি ধারা আলাদা) ====================
   { id: 'cpc_s3', lawId: 'cpc', chapter: C_SEC, number: 'ধারা ৩', title: 'আদালতের অধীনতা', originalProvision: 'জেলা আদালত হাইকোর্ট বিভাগের অধীন এবং অন্যান্য দেওয়ানী আদালত জেলা আদালতের অধীন।', simpleExplanation: 'দেওয়ানী আদালতের পদক্রম অনুযায়ী অধস্তন আদালতগুলো জেলা আদালতের ও জেলা আদালত হাইকোর্ট বিভাগের অধীন।', pdfPage: 2 },
   { id: 'cpc_s4', lawId: 'cpc', chapter: C_SEC, number: 'ধারা ৪', title: 'সংরক্ষণ (Savings)', originalProvision: 'বিশেষ বা স্থানীয় আইনের ওপর কার্যবিধির প্রভাব ফেলবে না।', simpleExplanation: 'কোনো বিশেষ বা স্থানীয় আইনে আলাদা পদ্ধতি থাকলে তা এই কার্যবিধির কারণে বাতিল হবে না।', pdfPage: 2 },
@@ -229,3 +244,83 @@ export const CPC_SECTIONS: LawSectionEntry[] = [
   { id: 'cpc_r_o41r23', lawId: 'cpc', chapter: C_RULE, number: 'আদেশ ৪১ বিধি ২৩', title: 'রিমান্ডে পাঠানো (Remand)', originalProvision: 'পুনর্বিচারের জন্য মামলা নিম্ন আদালতে পাঠানো।', simpleExplanation: 'প্রাথমিক বিষয়ে ভুল হলে আপিল আদালত মামলাটি নিম্ন আদালতে ফেরত পাঠান।', pdfPage: 7 },
   { id: 'cpc_r_o41r27', lawId: 'cpc', chapter: C_RULE, number: 'আদেশ ৪১ বিধি ২৭', title: 'অতিরিক্ত সাক্ষ্য গ্রহণ', originalProvision: 'আপিল আদালতে নতুন সাক্ষ্য বা দলিল গ্রহণের অনুমতি প্রদান।', simpleExplanation: 'বিশেষ যুক্তিসঙ্গত কারণে আপিল পর্যায়েও নতুন সাক্ষ্য বা কাগজ জমা দেওয়া যায়।', pdfPage: 7, isImportant: true },
 ];
+
+const BN_DIGIT_MAP: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+function parseOrderRuleKey(numStr: string): [number, number, number, number] {
+  const ascii = numStr.replace(/[০-৯]/g, (ch) => BN_DIGIT_MAP[ch] ?? ch);
+  const m = ascii.match(/আদেশ\s+(\d+)([ক-হ]?)\s+বিধি\s+(\d+)([ক-হ]?)(?:\((\d+)\))?/);
+  if (!m) return [999, 0, 999, 0];
+  const order = Number(m[1]);
+  const orderSuffix = m[2] ? m[2].charCodeAt(0) : 0;
+  const rule = Number(m[3]);
+  const ruleSuffix = m[4] ? m[4].charCodeAt(0) : m[5] ? Number(m[5]) : 0;
+  return [order, orderSuffix, rule, ruleSuffix];
+}
+
+function getRuleChapter(numStr: string): string {
+  const [order] = parseOrderRuleKey(numStr);
+  if (order <= 5) return CH_R_1_5;
+  if (order <= 10) return CH_R_6_10;
+  if (order <= 15) return CH_R_11_15;
+  if (order <= 20) return CH_R_16_20;
+  if (order === 21) return CH_R_21;
+  if (order <= 30) return CH_R_22_30;
+  if (order <= 40) return CH_R_31_40;
+  return CH_R_41_51;
+}
+
+const RULE_CHAPTER_ORDER = [
+  CH_R_1_5,
+  CH_R_6_10,
+  CH_R_11_15,
+  CH_R_16_20,
+  CH_R_21,
+  CH_R_22_30,
+  CH_R_31_40,
+  CH_R_41_51,
+];
+
+function parseSectionNumKey(numStr: string): [number, number] {
+  const ascii = numStr.replace(/[০-৯]/g, (ch) => BN_DIGIT_MAP[ch] ?? ch);
+  const m = ascii.match(/ধারা\s+(\d+)([ক-হ]?)(?:\((\d+)\))?/);
+  if (!m) return [9999, 0];
+  return [Number(m[1]), m[2] ? m[2].charCodeAt(0) : m[3] ? Number(m[3]) : 0];
+}
+
+function buildAllCpcSections(): LawSectionEntry[] {
+  const existingSecs = CPC_BASE_SECTIONS.filter((s) => s.chapter === C_SEC).map((s) => ({
+    ...s,
+    chapter: C_SEC_FULL,
+  }));
+  const existingSecIds = new Set(existingSecs.map((s) => s.id));
+  const extraSecs = CPC_EXTRA_SECTIONS.filter((s) => !existingSecIds.has(s.id));
+  const mergedSecs = [...existingSecs, ...extraSecs].sort((a, b) => {
+    const ka = parseSectionNumKey(a.number);
+    const kb = parseSectionNumKey(b.number);
+    return ka[0] - kb[0] || ka[1] - kb[1];
+  });
+
+  const orders = CPC_BASE_SECTIONS.filter((s) => s.chapter === C_ORD);
+  const existingRules = CPC_BASE_SECTIONS.filter((s) => s.chapter === C_RULE).map((r) => ({
+    ...r,
+    chapter: getRuleChapter(r.number),
+  }));
+  const existingIds = new Set(existingRules.map((r) => r.id));
+  const extraRules = [...CPC_RULES_PART_1, ...CPC_RULES_PART_2, ...CPC_RULES_PART_3].filter(
+    (r) => !existingIds.has(r.id)
+  );
+  const mergedRules = [...existingRules, ...extraRules].sort((a, b) => {
+    const chDiff = RULE_CHAPTER_ORDER.indexOf(a.chapter) - RULE_CHAPTER_ORDER.indexOf(b.chapter);
+    if (chDiff !== 0) return chDiff;
+    const ka = parseOrderRuleKey(a.number);
+    const kb = parseOrderRuleKey(b.number);
+    return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || ka[3] - kb[3];
+  });
+  return [...mergedSecs, ...orders, ...mergedRules];
+}
+
+export const CPC_SECTIONS: LawSectionEntry[] = buildAllCpcSections();

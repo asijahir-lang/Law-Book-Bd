@@ -1,4 +1,5 @@
 import type { LawDefinition, LawMeta, LawSectionEntry } from './types';
+import { PENAL_EXTRA_SECTIONS } from './penalExtra';
 
 export const PENAL_CODE_META: LawMeta = {
   id: 'penal_code',
@@ -78,7 +79,7 @@ const C7 = 'ধারা ২৯৯–৩৭৭: মানবদেহের ব�
 const C8 = 'ধারা ৩৭৮–৪৬২: সম্পত্তির বিরুদ্ধে অপরাধ';
 const C9 = 'ধারা ৪৬৩–৫১১: জালিয়াতি, মানহানি ও চেষ্টা';
 
-export const PENAL_CODE_SECTIONS: LawSectionEntry[] = [
+const PENAL_CODE_BASE_SECTIONS: LawSectionEntry[] = [
   // Page 1 — C1 (1–33)
   p('1', C1, 'ধারা ১', 'আইনের নাম ও প্রবর্তন', 'এই আইন "দণ্ডবিধি, ১৮৬০" নামে অভিহিত হবে এবং সমগ্র বাংলাদেশে কার্যকর হবে।', 'দণ্ডবিধি ১৮৬০ সালের ৪৫ নং আইন; সমগ্র বাংলাদেশে প্রযোজ্য।', 1, { isImportant: true }),
   p('2', C1, 'ধারা ২', 'বাংলাদেশের অভ্যন্তরে সংঘটিত অপরাধ', 'বাংলাদেশের সীমানার ভেতরে সংঘটিত প্রতিটি অপরাধের বিচার এই আইন অনুযায়ী হবে।', 'দেশের ভেতরে করা যেকোনো অপরাধে দণ্ডবিধি প্রযোজ্য।', 1),
@@ -457,3 +458,21 @@ export const PENAL_CODE_SECTIONS: LawSectionEntry[] = [
   p('510', C9, 'ধারা ৫১০', 'মদ্যপ ব্যক্তির প্রকাশ্যে অশোভন আচরণ', 'মদ্যপ অবস্থায় প্রকাশ্যে এসে মানুষের বিরক্তি ঘটানো: ২৪ ঘণ্টা পর্যন্ত বিনাশ্রম কারাদণ্ড বা ১০ টাকা জরিমানা (দণ্ডবিধির সর্বনিম্ন সাজা)।', 'দণ্ডবিধির সর্বনিম্ন সাজা: ২৪ ঘণ্টা বা ১০ টাকা।', 11, { isImportant: true, penaltyOrLimit: '২৪ ঘণ্টা বিনাশ্রম বা ১০ টাকা' }),
   p('511', C9, 'ধারা ৫১১', 'অপরাধের চেষ্টার সাজা (Attempt)', 'যেসব অপরাধের চেষ্টার আলাদা সাজার বিধান নেই, সেগুলোর চেষ্টার সাজা: মূল অপরাধের সর্বোচ্চ কারাদণ্ডের অর্ধেক (১/২) কারাদণ্ড।', 'আলাদা বিধান না থাকলে চেষ্টার সাজা মূল সাজার অর্ধেক।', 11, { isImportant: true, penaltyOrLimit: 'মূল সাজার ১/২ অংশ' }),
 ];
+
+function pcSecKey(numStr: string): [number, number] {
+  const en = numStr.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  const m = en.match(/ধারা\s*(\d+)([ক-হ]?)/);
+  return m ? [Number(m[1]), m[2] ? m[2].charCodeAt(0) : 0] : [9999, 0];
+}
+
+function buildAllPenalSections(): LawSectionEntry[] {
+  const presentIds = new Set(PENAL_CODE_BASE_SECTIONS.map((s) => s.id));
+  const extra = PENAL_EXTRA_SECTIONS.filter((s) => !presentIds.has(s.id));
+  return [...PENAL_CODE_BASE_SECTIONS, ...extra].sort((a, b) => {
+    const ka = pcSecKey(a.number);
+    const kb = pcSecKey(b.number);
+    return ka[0] - kb[0] || ka[1] - kb[1];
+  });
+}
+
+export const PENAL_CODE_SECTIONS: LawSectionEntry[] = buildAllPenalSections();

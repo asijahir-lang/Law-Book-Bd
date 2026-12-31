@@ -79,7 +79,7 @@ export function BookmarksBackupView({
               >
                 <div className="min-w-0">
                   <p className="text-xs text-[#596861] dark:text-[#98A8A0]">
-                    ধারা · {law.shortName} · {s.number} · PDF পৃ. {toBnNum(s.pdfPage)}
+                    ধারা · {law.shortName} · {s.number} · {s.pdfPage > 0 ? `PDF পৃ. ${toBnNum(s.pdfPage)}` : 'তফসিল ১ · সংযুক্ত'}
                   </p>
                   <h3 className="mt-0.5 font-serif-bn text-base font-bold text-[#18221E] dark:text-[#EDF2EF]">
                     {s.title}
@@ -87,13 +87,15 @@ export function BookmarksBackupView({
                   <p className="mt-1 text-xs text-[#425049] dark:text-[#B4C2BB]">{s.simpleExplanation}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpenPdf(law, s.pdfPage)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4DCD7] text-[#596861] dark:border-[#2E4039]"
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                  </button>
+                  {s.pdfPage > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPdf(law, s.pdfPage)}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4DCD7] text-[#596861] dark:border-[#2E4039]"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onToggleBookmark(s.id)}
@@ -115,7 +117,8 @@ export function BookmarksBackupView({
               >
                 <div className="min-w-0">
                   <p className="text-xs text-[#596861] dark:text-[#98A8A0]">
-                    সংজ্ঞা · {law.shortName} · {d.sectionRef} · পৃ. {toBnNum(d.pdfPage)}
+                    সংজ্ঞা · {law.shortName} · {d.sectionRef} ·{' '}
+                    {d.pdfPage > 0 ? `পৃ. ${toBnNum(d.pdfPage)}` : 'সংযুক্ত'}
                   </p>
                   <h3 className="mt-0.5 font-serif-bn text-base font-bold text-[#18221E] dark:text-[#EDF2EF]">
                     {d.term}
@@ -140,7 +143,8 @@ export function BookmarksBackupView({
             >
               <div className="min-w-0">
                 <p className="text-xs text-[#596861] dark:text-[#98A8A0]">
-                  MCQ · {LAW_BY_ID[m.lawId].shortName} · {m.sectionRef} · পৃ. {toBnNum(m.pdfPage)}
+                  MCQ · {LAW_BY_ID[m.lawId].shortName} · {m.sectionRef} ·{' '}
+                  {m.pdfPage > 0 ? `পৃ. ${toBnNum(m.pdfPage)}` : 'সংযুক্ত'}
                 </p>
                 <h3 className="mt-0.5 font-serif-bn text-sm font-bold text-[#18221E] dark:text-[#EDF2EF]">
                   {m.question}
@@ -166,8 +170,8 @@ export function BookmarksBackupView({
             >
               <div className="min-w-0">
                 <p className="text-xs text-[#596861] dark:text-[#98A8A0]">
-                  {'marks' in item ? 'লিখিত' : 'ভাইভা'} · {LAW_BY_ID[item.lawId].shortName} · {item.sectionRef} · পৃ.{' '}
-                  {toBnNum(item.pdfPage)}
+                  {'marks' in item ? 'লিখিত' : 'ভাইভা'} · {LAW_BY_ID[item.lawId].shortName} · {item.sectionRef} ·{' '}
+                  {item.pdfPage > 0 ? `পৃ. ${toBnNum(item.pdfPage)}` : 'সংযুক্ত'}
                 </p>
                 <h3 className="mt-0.5 font-serif-bn text-sm font-bold text-[#18221E] dark:text-[#EDF2EF]">
                   {item.question}

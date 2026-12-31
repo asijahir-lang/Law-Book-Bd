@@ -620,7 +620,7 @@ export function LawsBookView({
                             />
                           )}
                           <span className="hidden font-mono-num text-[11px] text-[#6B7A72] sm:inline dark:text-[#8E9F96]">
-                            পৃ. {toBnNum(sec.pdfPage)}
+                            {sec.pdfPage > 0 ? `পৃ. ${toBnNum(sec.pdfPage)}` : 'তফসিল ১'}
                           </span>
                           {isOpen ? (
                             <ChevronUp className="h-4 w-4 text-[#596861]" />
@@ -636,7 +636,9 @@ export function LawsBookView({
                           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             <div className="rounded-xl border border-[#E6EAE6] bg-white p-3.5 dark:border-[#24342E] dark:bg-[#141F1B]">
                               <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-[#596861] dark:text-[#98A8A0]">
-                                মূল আইনি ভাষা ও বিবরণ (PDF পৃষ্ঠা {toBnNum(sec.pdfPage)})
+                                {sec.pdfPage > 0
+                                  ? `মূল আইনি ভাষা ও বিবরণ (PDF পৃষ্ঠা ${toBnNum(sec.pdfPage)})`
+                                  : 'মূল আইনি ভাষা ও বিবরণ (প্রথম তফসিল · সংযুক্ত)'}
                               </div>
                               <p className="font-serif-bn text-sm leading-relaxed text-[#1F2C27] dark:text-[#E2EAE6]">
                                 {sec.originalProvision}
@@ -712,14 +714,16 @@ export function LawsBookView({
                               <span>{isBookmarked ? 'বুকমার্ক করা আছে' : 'বুকমার্ক'}</span>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => onOpenPdf(activeBook, sec.pdfPage)}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4DCD7] bg-white px-3 text-xs font-medium text-[#18221E] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:bg-[#141F1B] dark:text-[#EDF2EF]"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              <span>PDF পৃষ্ঠা {toBnNum(sec.pdfPage)} দেখুন</span>
-                            </button>
+                            {sec.pdfPage > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenPdf(activeBook, sec.pdfPage)}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4DCD7] bg-white px-3 text-xs font-medium text-[#18221E] hover:bg-[#F3F6F3] dark:border-[#2E4039] dark:bg-[#141F1B] dark:text-[#EDF2EF]"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                <span>PDF পৃষ্ঠা {toBnNum(sec.pdfPage)} দেখুন</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       )}
